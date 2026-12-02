@@ -2,6 +2,41 @@
 
 Dec 2, 2026
 
+## Current direction: build the reference design
+
+As of 2 Dec 2026 the plan is to build the original two-board design (main board + 256-LED board) as published, and to get both boards from one JLCPCB order by joining them into one panel with snap-apart tabs. The TFT single-board redesign further down is shelved and kept for reference.
+
+## Panelizing the two boards
+
+Put the two board outlines side by side in one PCB file, route a slot between them, and bridge the slot with three short tabs that each carry a row of small non-plated holes on both board edges ("mouse bites"). After assembly the boards snap apart along the hole rows.
+
+![Panel sketch: two boards, one slot, three mouse-bite tabs](panel-sketch.png)
+
+The tabs sit only where the boards face each other; the LED board's free edge beyond the main board needs nothing.
+
+| Feature | Value | Why |
+| --- | --- | --- |
+| Mouse-bite holes | 0.5 mm non-plated, 0.75 to 0.8 mm centre to centre (0.25 to 0.3 mm of FR4 between holes) | 0.3 mm holes are below JLCPCB's usual 0.5 mm minimum for non-plated holes and barely weaken the joint |
+| Hole position | One row on each board edge, hole centres on the edge line (or up to 0.25 mm inside it) | The break lands at the board edge and the leftover nubs stay small |
+| Tab width | About 5 mm, 5 to 6 holes per row | Strong enough for assembly, easy to snap by hand |
+| Tabs per joint | 2 to 4; 3 shown | Keeps the long, thin boards from flexing in the pick-and-place |
+| Slot | Routed, 2 mm or wider | Room for the router bit; draw it on the board-outline layer |
+| Keepout | No parts or traces within 1 mm of a tab | Snapping flexes the edge and can crack nearby 1010 LEDs or small capacitors |
+| Ordering | Set "Different designs" to 2 when ordering | JLCPCB may otherwise flag the two outlines and add the fee later |
+
+JLCPCB assembles the panel as one board, so the two BOMs and placement (CPL) files have to be merged into one of each. The replica says the reference design is GPL-3.0; keep the licence and credit hei_mao35 if you publish the panel.
+
+Next steps for the panel:
+
+- [ ] Clone the reference project in EasyEDA Pro and copy both board outlines and layouts into one PCB
+- [ ] Draw the slot and tabs on the outline layer and place the 0.5 mm non-plated holes
+- [ ] Merge the two BOMs and placement files for one assembly order
+- [ ] Check the panel in JLCPCB's file viewer before paying
+
+## Shelved: TFT single-board redesign
+
+Everything below was the plan before 2 Dec 2026: replace the LED board with a 2.25" bar TFT on a single board. It is kept for reference only.
+
 ## Reference design
 
 The original "electronic ocean" is an ESP32-S3 in a 19 mm clear tube that runs a FLIP fluid simulation on a 256-LED panel and tilts the water with an IMU. The oshwhub page blocked automated reading, so these facts come from a public study replica of it ([Leon54988/bottle\_of\_ocean](https://github.com/Leon54988/bottle_of_ocean)) and the [tutorial video page](https://www.bilibili.com/video/BV1UDXhBPEod/).
