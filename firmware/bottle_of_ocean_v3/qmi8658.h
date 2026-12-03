@@ -2,6 +2,7 @@
  * @file    qmi8658.h
  * @brief   QMI8658A 驱动（替换 mpu6050.h，接口保持一致，gravity.cpp 只需改名字）
  *          只用加速度计；陀螺仪默认关闭（原固件从未读取陀螺仪）
+ * @license GPL-3.0（Ocean Flask v3 新增文件，随本固件按 GPL-3.0 发布）
  */
 #ifndef QMI8658_H
 #define QMI8658_H

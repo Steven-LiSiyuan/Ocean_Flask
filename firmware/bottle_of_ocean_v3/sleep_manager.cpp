@@ -6,7 +6,7 @@
  * @brief   BottleOfOcean 水位灯柱固件 - 低功耗睡眠管理与触摸唤醒
  * @hardware ESP32-S3FH4R2 + QMI8658A + 8x32 XL-1010RGBC-2812B 灯板（Ocean Flask v3）
  * @note    FastLED 3.0.2 / Arduino-ESP32 3.x
- * @license MIT
+ * @license GPL-3.0（原项目 hei_mao35 / oshwhub 为 GPL-3.0；Leon🏸 复刻版标注 MIT，本修改版按原项目 GPL-3.0 发布）
  *
  * Ocean Flask v3 修改：灯板电源改为高有效，睡前经 rgb_power_off() 置 LOW；
  * 新增 sleep_manager_sleep_now() 供低电量保护使用。

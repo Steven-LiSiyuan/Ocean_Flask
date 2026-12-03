@@ -9,6 +9,7 @@
  *  ADC_VBAT        GPIO14 (pin 19)      VBAT 经 R3/R4 100k/100k 分压，ADC2_CH3
  *  SDA / SCL       GPIO17 / GPIO18      QMI8658A，SA0 经 R19 上拉 → 地址 0x6A
  *  DIN             GPIO48 (pin 36)      256 颗 XL-1010RGBC-2812B 数据线
+ * @license GPL-3.0（Ocean Flask v3 新增文件，随本固件按 GPL-3.0 发布）
  */
 #pragma once
 

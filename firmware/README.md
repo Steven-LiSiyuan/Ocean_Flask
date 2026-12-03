@@ -1,6 +1,6 @@
 # Ocean Flask v3 固件
 
-基于 Leon🏸 的公开复刻 [Leon54988/bottle_of_ocean](https://github.com/Leon54988/bottle_of_ocean)（`bottle_of_ocean5`，2025-09-11）移植到本仓库的 v3 硬件（`hardware/schematic_v3.pdf`）。流体仿真、潮汐水位、触摸休眠、6 连击配网这些功能都保持原样，只改了和 v3 硬件有关的部分。
+基于 hei_mao35 的原项目「电子海洋」（GPL-3.0）和 Leon🏸 的公开复刻 [Leon54988/bottle_of_ocean](https://github.com/Leon54988/bottle_of_ocean)（`bottle_of_ocean5`，2025-09-11）移植到本仓库的 v3 硬件（`hardware/schematic_v3.pdf`）。流体仿真、潮汐水位、触摸休眠、6 连击配网这些功能都保持原样，只改了和 v3 硬件有关的部分。
 
 > 状态：**能编译，还没有上板测试**（板子未到）。下面"上板后要确认"一节列出了需要实物验证的地方。
 
@@ -67,6 +67,10 @@ pio device monitor      # 串口日志，115200
 5. **低压颜色**：灯珠直接接 VBAT，低于约 3.5 V 时蓝色可能变暗或偏色，看实际效果调整 `VBAT_DIM_*` 阈值。
 6. **深睡电流**：睡眠时 GPIO4 释放，靠 R17 下拉保持 Q3 关断，测一下睡眠电流确认灯板确实断电。
 
-## 许可
+## 许可与署名
 
-复刻仓库 Leon54988/bottle_of_ocean 的 README 和每个源文件头都写的是 **MIT**，本目录保留了原作者署名和 MIT 声明，修改处在文件头注明。`hardware/README.md` 里写的是"原项目 GPL-3.0"，两者不一致，需要以 oshwhub 原项目页面为准再确认。
+本固件按 **GPL-3.0** 发布，全文见 [LICENSE](LICENSE)。
+
+- 原项目：**hei_mao35** 的「电子海洋 / bottle of ocean」，[oshwhub](https://oshwhub.com/hei_mao35/bottle_of_ocean)，GPL-3.0（已在原页面确认）。
+- 固件参考：**Leon🏸** 的复刻 [Leon54988/bottle_of_ocean](https://github.com/Leon54988/bottle_of_ocean)（`bottle_of_ocean5`，2025-09-11）。该仓库标注为 MIT，但它是 GPL-3.0 原项目的衍生作品，所以本修改版按原项目的 GPL-3.0 发布。
+- 每个源文件头保留了原作者署名；Ocean Flask v3 的修改在文件头注明，新增文件（`board_v3.h`、`battery.*`、`qmi8658.*`）同样按 GPL-3.0 发布。

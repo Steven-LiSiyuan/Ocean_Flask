@@ -2,6 +2,7 @@
  * @file    qmi8658.cpp
  * @brief   QMI8658A 最小驱动，Arduino-ESP32 3.x，I2C (Wire)
  *          寄存器依据 QST QMI8658A Datasheet Rev A
+ * @license GPL-3.0（Ocean Flask v3 新增文件，随本固件按 GPL-3.0 发布）
  */
 #include "qmi8658.h"
 #include <Arduino.h>

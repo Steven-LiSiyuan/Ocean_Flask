@@ -1,6 +1,7 @@
 /**
  * @file    battery.h
  * @brief   电池电压采样（GPIO14 / ADC_VBAT）与低电量调光
+ * @license GPL-3.0（Ocean Flask v3 新增文件，随本固件按 GPL-3.0 发布）
  */
 #pragma once
 

@@ -3,6 +3,7 @@
  * @brief   电池电压采样与低电量调光
  * @note    GPIO14 属于 ADC2。ESP32-S3 上 Wi-Fi 工作时 ADC2 读数可能失败，
  *          失败的读数直接丢弃，保留上一次的滤波值。
+ * @license GPL-3.0（Ocean Flask v3 新增文件，随本固件按 GPL-3.0 发布）
  */
 #include "battery.h"
 #include "board_v3.h"
