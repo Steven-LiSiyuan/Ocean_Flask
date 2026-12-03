@@ -60,6 +60,8 @@ pio device monitor      # 串口日志，115200
 
 ## 上板后要确认
 
+完整的分步测试流程（含 Windows 编译环境配置和每一步的通过标准）见 [TEST_PLAN.md](TEST_PLAN.md)。下面是最关键的几项摘要。
+
 1. **倾斜方向**：QMI8658A 在 PCB 上的朝向和原来的 MPU-6050 不一定相同。倾斜瓶子看水流方向，不对就改 `gravity.cpp` 里的 `GX_FROM_AX / GY_FROM_AY / GX_SIGN / GY_SIGN`。
 2. **IMU 通讯**：串口出现 `gravity_sensor_start failed: -1` 说明 0x6A 没应答或 WHO_AM_I 不对，先查 SA0（R19）和 I2C 上拉。
 3. **电池读数**：开机日志会打印 `VBAT = xxxx mV`，用万用表对比；偏差大就调 `VBAT_DIVIDER_RATIO`。注意 GPIO14 是 ADC2，Wi-Fi 联网（NTP 校时、配网）期间读数可能失败，代码会丢弃失败的读数。
