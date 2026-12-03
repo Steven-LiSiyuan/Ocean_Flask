@@ -1,0 +1,14 @@
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# KiCad / EDA backups and lock files
+*-backups/
+*.lck
+_autosave-*
+fp-info-cache
+
+# Editor swap files
+*.swp
+*~
