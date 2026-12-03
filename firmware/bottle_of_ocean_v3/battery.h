@@ -1,0 +1,18 @@
+/**
+ * @file    battery.h
+ * @brief   电池电压采样（GPIO14 / ADC_VBAT）与低电量调光
+ */
+#pragma once
+
+#include <stdbool.h>
+#include <stdint.h>
+
+void battery_init(void);
+// 在 loop() 中周期调用，内部每 500 ms 采样一次
+void battery_update(void);
+// 滤波后的电池电压（mV），尚无有效采样时返回 0
+uint16_t battery_get_mv(void);
+// 根据电压给出的灯板亮度系数（0~255，255 = 不限制）
+uint8_t battery_get_led_scale(void);
+// 电压持续低于 VBAT_CUTOFF_MV
+bool battery_is_critical(void);
