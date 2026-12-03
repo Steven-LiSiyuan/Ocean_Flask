@@ -41,7 +41,7 @@ v3 是目前的最终版本。v1/v2 只在本地保留，没有上传。
 | 封装修正 | 多颗 0603 焊盘配了 0805 料号（R3/R4/R5/R9/R10、C3/C10/C14、C15/C16 等） | 全部改为 0603 料号，C15/C16 22µF 改为 C59461 |
 | 其他料号补全 | 很多被动件没有料号 | 所有贴片件都有 LCSC 料号；LED1 改为 KT-0603R（C2286）；U8 改为 TTP223-BA6-TD（C42422127） |
 
-配套固件改动（QMI8658A 驱动、LED 使能取反）不在本目录。
+配套固件改动（QMI8658A 驱动、LED 使能取反）见 [../firmware](../firmware)。
 
 ## 未解决 / 下单前确认
 
@@ -89,7 +89,7 @@ The replica states the original is GPL-3.0; this modified version keeps that lic
 - **Crystal load caps:** C1/C2 = 10 pF C0G, C1634.
 - **Footprint fixes:** parts that had 0805 part numbers on 0603 pads moved to 0603 parts; every placed part now has an LCSC number (LED1 KT-0603R C2286, U8 TTP223-BA6-TD C42422127).
 
-The matching firmware changes (QMI8658A driver, inverted LED enable) are not in this folder.
+The matching firmware changes (QMI8658A driver, inverted LED enable) are in [../firmware](../firmware).
 
 ### Open items before ordering
 

@@ -1,0 +1,43 @@
+/**
+ * @file    board_v3.h
+ * @brief   Ocean Flask v3 主板引脚与电源参数（对照 hardware/schematic_v3.pdf）
+ *
+ *  网络名          ESP32-S3 引脚        说明
+ *  TOUCH           GPIO2  (pin 7)       TTP223 输出，SLH 接 3.3V → 触摸时输出低电平；R18 10k 上拉
+ *  POWER_CONTROL   GPIO4  (pin 9)       Q3 2N7002 → Q4 AO3401A，HIGH = 灯板通电（v3 改为高有效）
+ *  INT1            GPIO5  (pin 10)      QMI8658A INT1（目前固件未使用，预留运动唤醒）
+ *  ADC_VBAT        GPIO14 (pin 19)      VBAT 经 R3/R4 100k/100k 分压，ADC2_CH3
+ *  SDA / SCL       GPIO17 / GPIO18      QMI8658A，SA0 经 R19 上拉 → 地址 0x6A
+ *  DIN             GPIO48 (pin 36)      256 颗 XL-1010RGBC-2812B 数据线
+ * @license GPL-3.0（Ocean Flask v3 新增文件，随本固件按 GPL-3.0 发布）
+ */
+#pragma once
+
+// ---------- 灯板 ----------
+#define PIN_LED_DATA          48
+#define PIN_LED_POWER         4
+#define LED_POWER_ON_LEVEL    HIGH   // v3：HIGH = 开
+#define LED_POWER_OFF_LEVEL   LOW    // LOW（或高阻，R17 下拉）= 关
+
+// 灯板总电流上限（mA）。FastLED 的功耗模型按 5050 WS2812 估算，
+// 对 1010 小灯珠偏保守，实际电流会低于这个值。
+#define LED_MAX_CURRENT_MA    600
+
+// ---------- 触摸 ----------
+#define PIN_TOUCH             2      // 低电平 = 按下
+
+// ---------- IMU (QMI8658A) ----------
+#define PIN_I2C_SDA           17
+#define PIN_I2C_SCL           18
+#define I2C_FREQ_HZ           400000
+#define PIN_IMU_INT1          5
+
+// ---------- 电池 ----------
+#define PIN_ADC_VBAT          14
+#define VBAT_DIVIDER_RATIO    2.0f   // R3 100k / R4 100k
+
+// 低电量策略（单位 mV）
+#define VBAT_DIM_START_MV     3550   // 低于此电压开始线性调暗
+#define VBAT_DIM_END_MV       3300   // 到此电压时亮度降到 VBAT_DIM_MIN_SCALE
+#define VBAT_DIM_MIN_SCALE    90     // 0~255，最暗时保留的亮度比例
+#define VBAT_CUTOFF_MV        3200   // 持续低于此电压 → 关灯并深度睡眠
