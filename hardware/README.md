@@ -1,4 +1,4 @@
-# Ocean Flask hardware (v3)
+# Ocean Flask hardware (v4)
 
 中文在前，English below.
 
@@ -6,12 +6,26 @@
 
 | 文件 | 内容 |
 | --- | --- |
+| [schematic_v4.pdf](schematic_v4.pdf) | 原理图 v4（嘉立创 EDA 专业版导出，2 页） |
+| [Gerber_v4.zip](Gerber_v4.zip) | Gerber + 钻孔文件 v4，4 层板，外形与 v3 相同（44.8 × 92.3 mm） |
 | [schematic_v3.pdf](schematic_v3.pdf) | 原理图 v3（嘉立创 EDA 专业版导出，2 页） |
 | [BOM_v3.xlsx](BOM_v3.xlsx) | BOM v3，LCSC 料号，可直接用于嘉立创 SMT |
 | [BOM_v3.csv](BOM_v3.csv) | 同一份 BOM 的 CSV，方便在 GitHub 上查看和 diff |
 | [Gerber_v3.zip](Gerber_v3.zip) | Gerber + 钻孔文件，4 层板，主控板和 LED 板拼成一块，外形 44.8 × 92.3 mm |
 
-v3 是目前的最终版本。v1/v2 只在本地保留，没有上传。
+v4 是目前的最终版本，v3 文件保留作对比。v4 还没有单独导出 BOM：除 C11 改为不贴外，其余与 BOM v3 相同，下单前请重新导出 BOM 和坐标文件。v1/v2 只在本地保留，没有上传。
+
+## v4 相对 v3 的改动
+
+器件位置、钻孔、板框、阻焊和钢网与 v3 完全相同，网表（飞针测试文件）也逐字节相同。
+
+| 部分 | v3 | v4 |
+| --- | --- | --- |
+| C11（GPIO0 上的 1µF） | 贴装 | 改为不贴（DNP），避免影响下载模式 |
+| USB-C SBU1/SBU2 | 未标注 | 加不连接标记，仅标注 |
+| LED 板底层靠槽边缘 | 一条窄铜带，最左一列过孔（X≈27.87）在底层是孤立的 | +5V_2812 铜皮向左扩约 1 mm，把这列过孔连上；上方连接处底层铜全部清除，中间和下方连接处铜退到离板边约 0.45 mm |
+| 主控板底层 R11/Q3 附近走线 | 折线 | 拉直为斜线，连接不变 |
+| 顶层丝印 | — | 新增 “Ocean_Flask_v4 / For Lanstine” 和小图案；Q1 位号移开，不再重叠 |
 
 ## 原项目
 
@@ -45,10 +59,9 @@ v3 是目前的最终版本。v1/v2 只在本地保留，没有上传。
 
 ## 未解决 / 下单前确认
 
-- 槽和邮票孔附近的铜皮、走线还需要内缩（建议 ≥ 1 mm），避免掰板时撕裂。
+- 槽和邮票孔附近的铜皮、走线还需要内缩（建议 ≥ 1 mm），避免掰板时撕裂。v4 只处理了 LED 板底层；主控板靠槽一侧顶层铺铜离槽边仍只有约 0.1 mm。
 - LED 板宽 17.9 mm，装进 18 mm 内径管很紧，需要实物确认。
 - WS2812（XL-1010RGBC）直接接 VBAT，电池低于 4.5V 时低于其规格书电压；已决定保留，实测颜色和亮度。
-- C11（1µF）挂在 GPIO0 / 启动相关网络上，下单前再确认是否会影响下载模式。
 
 ---
 
@@ -58,12 +71,24 @@ v3 是目前的最终版本。v1/v2 只在本地保留，没有上传。
 
 | File | What it is |
 | --- | --- |
+| [schematic_v4.pdf](schematic_v4.pdf) | Schematic v4, exported from EasyEDA Pro (2 pages) |
+| [Gerber_v4.zip](Gerber_v4.zip) | Gerbers and drill files v4, 4 layers, same 44.8 × 92.3 mm outline as v3 |
 | [schematic_v3.pdf](schematic_v3.pdf) | Schematic v3, exported from EasyEDA Pro (2 pages) |
 | [BOM_v3.xlsx](BOM_v3.xlsx) | BOM v3 with LCSC part numbers, ready for JLCPCB assembly |
 | [BOM_v3.csv](BOM_v3.csv) | Same BOM as CSV, readable and diffable on GitHub |
 | [Gerber_v3.zip](Gerber_v3.zip) | Gerbers and drill files, 4 layers, main board and LED board panelized, outline 44.8 × 92.3 mm |
 
-v3 is the current final version. v1 and v2 are kept locally only.
+v4 is the current final version; the v3 files are kept for comparison. There is no separate v4 BOM yet: it matches BOM v3 except that C11 is no longer placed, so export a fresh BOM and placement file before ordering. v1 and v2 are kept locally only.
+
+### Changes in v4 (vs. v3)
+
+Placement, drills, outline, solder mask and paste are identical to v3, and so is the netlist (flying-probe file).
+
+- **C11** (1 µF on GPIO0) is now DNP, so it cannot upset download mode.
+- **USB-C SBU1/SBU2** get no-connect flags (annotation only).
+- **LED board, bottom layer along the slot:** the +5V_2812 pour now extends about 1 mm further left and connects the leftmost via column (X ≈ 27.87), which was isolated on the bottom layer in v3. Bottom copper is cleared from the top tab and pulled back to about 0.45 mm from the edge at the middle and bottom tabs.
+- **Main board, bottom layer:** one trace near R11/Q3 straightened; same connections.
+- **Top silkscreen:** added "Ocean_Flask_v4 / For Lanstine" and a small drawing; Q1 designator moved so it no longer overlaps.
 
 ### Original project
 
@@ -93,7 +118,6 @@ The matching firmware changes (QMI8658A driver, inverted LED enable) are in [../
 
 ### Open items before ordering
 
-- Pull copper and traces back from the slot and mouse bites (≥ 1 mm suggested).
+- Pull copper and traces back from the slot and mouse bites (≥ 1 mm suggested). v4 only did this on the LED board's bottom layer; the main board's top pour is still about 0.1 mm from the slot edge.
 - LED board is 17.9 mm wide, tight in an 18 mm ID tube; check with a real tube.
 - WS2812 LEDs run straight from VBAT, below their 4.5 V spec once the cell drops; kept by choice, check colour and brightness on the prototype.
-- C11 (1 µF) sits on the GPIO0 / boot-strap net; confirm it does not upset download mode.
