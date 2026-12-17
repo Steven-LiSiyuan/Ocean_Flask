@@ -128,6 +128,7 @@ TEST_PLAN 2.2 的预期值已经改正。
 | `board_v3.h` | `VBAT_CUTOFF_MV` 3200 → 3300；新增 `BATTERY_DEBUG_LOG`（1 = 每秒打印电池读数，测试期间开着，量产改为 0） |
 | `bottle_of_ocean_v3.ino` | 无操作睡眠时间 15 s → 30 s；`BATTERY_DEBUG_LOG` 的打印 |
 | `board_v3.h` / `battery.cpp` | 新增 `VBAT_BOOT_MIN_MV` = 3400：开机/唤醒时空载电压要 ≥ 3.40 V 才点灯，运行中仍是低于 3.30 V 约 3 秒关机。起因：只插 USB、不接电池时，灯一亮 VBAT 被拉到 3.30 V 以下，3 秒后睡下；睡下后空载电压回到约 4.2 V，摸一下又亮，循环往复。真实电池快空时也会有同样的现象，只是幅度小 |
+| `wifi_provisioning.cpp` / `bottle_of_ocean_v3.ino` / `sleep_manager.cpp` | 配网可以退出了：再按 6 下退出；没有手机连着热点满 1 分钟自动退出；总时长上限 5 分钟。起因：原固件进了配网只能配网成功或断电才退出，期间不睡眠，约 0.3 A 一直耗电 |
 
 ## 还没做的
 

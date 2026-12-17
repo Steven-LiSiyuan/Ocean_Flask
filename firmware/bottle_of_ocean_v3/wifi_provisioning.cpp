@@ -26,11 +26,17 @@ static const char* kApSsid = "BottleOfOcean-Setup";
 static const char* kApPass = ""; // 开放热点，便于手机连接
 static const uint16_t kDnsPort = 53;
 
+// 超时退出：没有手机连着热点满 1 分钟就自动退出（手机连着时不打断填表），
+// 另设 5 分钟上限，防止手机一直挂在热点上导致常亮耗电
+static const uint32_t kIdleTimeoutMs = 60000;
+static const uint32_t kMaxDurationMs = 300000;
+
 static DNSServer s_dns;
 static WebServer s_web(80);
 
 static bool s_active = false;
 static uint32_t s_started_ms = 0;
+static uint32_t s_idle_since_ms = 0;  // 最后一次"有手机连着热点"的时间
 
 static String s_last_error;
 static String s_last_ok;
@@ -242,15 +248,21 @@ bool wifi_provisioning_start(void) {
 
   s_dns.start(kDnsPort, "*", ap_ip);
 
-  s_web.on("/", HTTP_GET, handle_root);
-  s_web.on("/save", HTTP_POST, handle_save);
-  s_web.onNotFound(handle_not_found);
+  // 现在可以反复进出配网，路由只注册一次，避免每次进入都重复添加
+  static bool s_routes_added = false;
+  if (!s_routes_added) {
+    s_web.on("/", HTTP_GET, handle_root);
+    s_web.on("/save", HTTP_POST, handle_save);
+    s_web.onNotFound(handle_not_found);
+    s_routes_added = true;
+  }
   s_web.begin();
 
   s_last_error = "";
   s_last_ok = "";
   s_active = true;
   s_started_ms = millis();
+  s_idle_since_ms = s_started_ms;
   return true;
 }
 
@@ -258,6 +270,17 @@ void wifi_provisioning_update(void) {
   if (!s_active) return;
   s_dns.processNextRequest();
   s_web.handleClient();
+  if (!s_active) return;  // handle_save() 成功后已经退出
+
+  uint32_t now = millis();
+  if (WiFi.softAPgetStationNum() > 0) s_idle_since_ms = now;
+  if (now - s_idle_since_ms >= kIdleTimeoutMs) {
+    Serial.println("[prov] no phone connected for 60 s, exit provisioning");
+    wifi_provisioning_stop();
+  } else if (now - s_started_ms >= kMaxDurationMs) {
+    Serial.println("[prov] 5 min limit reached, exit provisioning");
+    wifi_provisioning_stop();
+  }
 }
 
 bool wifi_provisioning_is_active(void) {

@@ -212,7 +212,10 @@ void sleep_manager_reset_timer(void) {
   if (!s_initialized) return;
   
   s_last_activity_time = millis();
-  
+  // 超时判断用的是 s_last_key_release_time，这里一起重置（例如退出配网后从头计时）
+  s_last_key_pressed = is_key_pressed();
+  s_last_key_release_time = s_last_key_pressed ? 0 : millis();
+
   // 如果正在准备睡眠（降低亮度），立即停止并恢复亮度
   if (s_preparing_sleep) {
     s_preparing_sleep = false;

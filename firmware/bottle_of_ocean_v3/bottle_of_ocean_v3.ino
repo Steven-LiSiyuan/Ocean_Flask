@@ -39,7 +39,8 @@ static sim_mode_t g_boot_mode = SIM_MODE_WATER;
 #define PROV_TAP_COUNT 6
 static volatile uint32_t g_tap_first_ms = 0;
 static volatile uint8_t g_tap_count = 0;
-static volatile bool g_request_provisioning = false;
+static volatile bool g_request_provisioning = false;  // 配网中再次 6 连击 = 请求退出
+static bool g_prov_key_pressed = false;               // 配网期间的按键电平（用于检测按下沿）
 
 static void on_key_press_edge(void) {
   // 注意：该回调在 loop() 上下文中被调用（sleep_manager_update 内部），必须足够快
@@ -160,7 +161,21 @@ void loop() {
 
   // 配网模式下：停止休眠管理（避免误入深睡），专注处理 captive portal
   if (wifi_provisioning_is_active()) {
-    wifi_provisioning_update();
+    // 睡眠管理暂停期间，自己检测触摸按下沿，再按 6 下退出配网
+    bool pressed = (digitalRead(SLEEP_KEY_PIN) == LOW);
+    if (pressed && !g_prov_key_pressed) on_key_press_edge();
+    g_prov_key_pressed = pressed;
+    if (g_request_provisioning) {
+      g_request_provisioning = false;
+      Serial.println("[prov] 6-tap detected: exit provisioning");
+      wifi_provisioning_stop();
+    } else {
+      wifi_provisioning_update();  // 内部处理 1 分钟超时
+    }
+    if (!wifi_provisioning_is_active()) {
+      // 回到液体画面：无操作睡眠从现在重新计 30 秒
+      sleep_manager_reset_timer();
+    }
     delay(5);
     return;
   }
@@ -171,6 +186,10 @@ void loop() {
   if (g_request_provisioning) {
     g_request_provisioning = false;
     Serial.println("[prov] 6-tap detected: enter provisioning");
+    // 进入时第 6 下多半还按着，记成"已按下"，免得松手前被算作退出的第 1 下
+    g_prov_key_pressed = (digitalRead(SLEEP_KEY_PIN) == LOW);
+    g_tap_count = 0;
+    g_tap_first_ms = 0;
     wifi_provisioning_start();
   }
   
