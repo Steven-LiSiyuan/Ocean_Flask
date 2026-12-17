@@ -13,7 +13,9 @@
 | [BOM_v3.csv](BOM_v3.csv) | 同一份 BOM 的 CSV，方便在 GitHub 上查看和 diff |
 | [Gerber_v3.zip](Gerber_v3.zip) | Gerber + 钻孔文件，4 层板，主控板和 LED 板拼成一块，外形 44.8 × 92.3 mm |
 
-v4 是目前的最终版本，v3 文件保留作对比。v4 还没有单独导出 BOM：除 C11 改为不贴外，其余与 BOM v3 相同，下单前请重新导出 BOM 和坐标文件。v1/v2 只在本地保留，没有上传。
+v4 是目前的最终版本，v3 文件保留作对比。v4 还没有单独导出 BOM：除 C11 改为不贴外，其余与 BOM v3 相同，下单前请重新导出 BOM 和坐标文件。v1/v2 只在本地保留，没有上传。`BOM_v3.csv` 已去掉 C11，`BOM_v3.xlsx` 仍列有 C11。
+
+上板测试结果（第一块 v4 板）见 [../firmware/TEST_RESULTS.md](../firmware/TEST_RESULTS.md)。C11 的空焊盘可以用来把 GPIO0 短接到 GND 救砖。
 
 ## v4 相对 v3 的改动
 
@@ -78,7 +80,9 @@ v4 是目前的最终版本，v3 文件保留作对比。v4 还没有单独导�
 | [BOM_v3.csv](BOM_v3.csv) | Same BOM as CSV, readable and diffable on GitHub |
 | [Gerber_v3.zip](Gerber_v3.zip) | Gerbers and drill files, 4 layers, main board and LED board panelized, outline 44.8 × 92.3 mm |
 
-v4 is the current final version; the v3 files are kept for comparison. There is no separate v4 BOM yet: it matches BOM v3 except that C11 is no longer placed, so export a fresh BOM and placement file before ordering. v1 and v2 are kept locally only.
+v4 is the current final version; the v3 files are kept for comparison. There is no separate v4 BOM yet: it matches BOM v3 except that C11 is no longer placed, so export a fresh BOM and placement file before ordering. v1 and v2 are kept locally only. `BOM_v3.csv` no longer lists C11; `BOM_v3.xlsx` still does.
+
+Bring-up results for the first v4 board: [../firmware/TEST_RESULTS.md](../firmware/TEST_RESULTS.md). The empty C11 pads are a handy place to short GPIO0 to GND for recovery.
 
 ### Changes in v4 (vs. v3)
 
