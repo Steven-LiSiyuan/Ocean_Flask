@@ -12,6 +12,7 @@
  *  - IMU 换成 QMI8658A（gravity.cpp / qmi8658.cpp）
  *  - 灯板电源 GPIO4 改为高有效（rgb_power_on / rgb_power_off）
  *  - 新增电池电压采样：低电量调暗，过低时关灯睡眠（battery.cpp）
+ *  - 上板测试后：无操作睡眠时间 15 s → 30 s；可选每秒打印电池读数（BATTERY_DEBUG_LOG）
  */
 
 #include "panel_config.h"
@@ -30,7 +31,7 @@ static sim_mode_t g_boot_mode = SIM_MODE_WATER;
 
 // 睡眠管理配置
 #define SLEEP_KEY_PIN PIN_TOUCH
-#define SLEEP_IDLE_TIMEOUT_MS 15000  // 15秒
+#define SLEEP_IDLE_TIMEOUT_MS 30000  // 30秒
 
 
 // ---------------- 配网连击触发（唤醒状态下 3 秒内按下 6 次）----------------
@@ -135,6 +136,18 @@ void setup() {
 static void battery_service(void) {
   battery_update();
   rgb_set_power_scale(battery_get_led_scale());
+
+#if BATTERY_DEBUG_LOG
+  // 上板测试用：每秒打印一次电池读数（TEST_PLAN 第 7 / 8.5 节），开关在 board_v3.h
+  static uint32_t s_bat_dbg = 0;
+  if (millis() - s_bat_dbg >= 1000) {
+    s_bat_dbg = millis();
+    Serial.printf("[bat] VBAT=%u mV (filtered)  adc_pin=%u mV  led_scale=%u\n",
+                  battery_get_mv(), (unsigned)analogReadMilliVolts(PIN_ADC_VBAT),
+                  battery_get_led_scale());
+  }
+#endif
+
   if (battery_is_critical()) {
     Serial.printf("[bat] VBAT %u mV below cutoff, sleeping\n", battery_get_mv());
     sim_manager_stop();

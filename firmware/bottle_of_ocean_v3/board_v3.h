@@ -40,4 +40,8 @@
 #define VBAT_DIM_START_MV     3550   // 低于此电压开始线性调暗
 #define VBAT_DIM_END_MV       3300   // 到此电压时亮度降到 VBAT_DIM_MIN_SCALE
 #define VBAT_DIM_MIN_SCALE    90     // 0~255，最暗时保留的亮度比例
-#define VBAT_CUTOFF_MV        3200   // 持续低于此电压 → 关灯并深度睡眠
+#define VBAT_CUTOFF_MV        3300   // 持续低于此电压 → 关灯并深度睡眠
+                                     // （原 3200；4.20 V 实测 ADC 读高约 36 mV，低压段无法校准，留 100 mV 余量）
+
+// 1 = 每秒在串口打印一次 VBAT / ADC 读数（上板测试用），量产改为 0
+#define BATTERY_DEBUG_LOG     1
