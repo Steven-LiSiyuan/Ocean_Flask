@@ -39,7 +39,8 @@ static sim_mode_t g_boot_mode = SIM_MODE_WATER;
 #define PROV_TAP_COUNT 6
 static volatile uint32_t g_tap_first_ms = 0;
 static volatile uint8_t g_tap_count = 0;
-static volatile bool g_request_provisioning = false;
+static volatile bool g_request_provisioning = false;  // 配网中再次 6 连击 = 请求退出
+static bool g_prov_key_pressed = false;               // 配网期间的按键电平（用于检测按下沿）
 
 static void on_key_press_edge(void) {
   // 注意：该回调在 loop() 上下文中被调用（sleep_manager_update 内部），必须足够快
@@ -64,6 +65,10 @@ void setup() {
   gravity_init();
 
   Serial.begin(115200);
+  // 插着 USB 但电脑上没开串口监视器时，主机不收数据，发送缓冲一满，每次打印最多卡
+  // 20 × 100 ms = 2 s（HWCDC 的默认超时）。[bat] 每秒打印一次，loop() 就几乎一直卡着，
+  // 触摸只能隔约 2 秒检测一次，3 秒内 6 连击永远凑不齐。超时设为 0：没人收就直接丢弃。
+  Serial.setTxTimeoutMs(0);
   delay(50);
 
   // 先测电池：电压过低就不给灯板上电，直接回到深度睡眠
@@ -143,7 +148,7 @@ static void battery_service(void) {
   if (millis() - s_bat_dbg >= 1000) {
     s_bat_dbg = millis();
     Serial.printf("[bat] VBAT=%u mV (filtered)  adc_pin=%u mV  led_scale=%u\n",
-                  battery_get_mv(), (unsigned)analogReadMilliVolts(PIN_ADC_VBAT),
+                  battery_get_mv(), (unsigned)battery_get_adc_mv(),
                   battery_get_led_scale());
   }
 #endif
@@ -160,7 +165,21 @@ void loop() {
 
   // 配网模式下：停止休眠管理（避免误入深睡），专注处理 captive portal
   if (wifi_provisioning_is_active()) {
-    wifi_provisioning_update();
+    // 睡眠管理暂停期间，自己检测触摸按下沿，再按 6 下退出配网
+    bool pressed = (digitalRead(SLEEP_KEY_PIN) == LOW);
+    if (pressed && !g_prov_key_pressed) on_key_press_edge();
+    g_prov_key_pressed = pressed;
+    if (g_request_provisioning) {
+      g_request_provisioning = false;
+      Serial.println("[prov] 6-tap detected: exit provisioning");
+      wifi_provisioning_stop();
+    } else {
+      wifi_provisioning_update();  // 内部处理 1 分钟超时
+    }
+    if (!wifi_provisioning_is_active()) {
+      // 回到液体画面：无操作睡眠从现在重新计 30 秒
+      sleep_manager_reset_timer();
+    }
     delay(5);
     return;
   }
@@ -171,6 +190,10 @@ void loop() {
   if (g_request_provisioning) {
     g_request_provisioning = false;
     Serial.println("[prov] 6-tap detected: enter provisioning");
+    // 进入时第 6 下多半还按着，记成"已按下"，免得松手前被算作退出的第 1 下
+    g_prov_key_pressed = (digitalRead(SLEEP_KEY_PIN) == LOW);
+    g_tap_count = 0;
+    g_tap_first_ms = 0;
     wifi_provisioning_start();
   }
   

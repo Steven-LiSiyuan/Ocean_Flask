@@ -22,11 +22,24 @@
 #include <Arduino.h>
 #include <FastLED.h>
 #include <esp_sleep.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
 
 #define RGB_GPIO_PIN PIN_LED_DATA
 #define RGB_LED_COUNT PANEL_LED_COUNT
 
+// 一帧数据的发送时间：每颗 24 bit × 1.25 µs = 30 µs，再加复位和余量
+#define RGB_FRAME_US (RGB_LED_COUNT * 30 + 1000)
+
 CRGB leds[RGB_LED_COUNT];
+
+// 发送期间禁止 ADC 读取（见 rgb_quiet_begin 的说明）
+static SemaphoreHandle_t s_bus_mutex = NULL;
+static volatile uint32_t s_show_start_us = 0;
+
+static void bus_mutex_create(void) {
+  if (!s_bus_mutex) s_bus_mutex = xSemaphoreCreateMutex();
+}
 
 // 渐变亮度（sleep_manager 控制）与电池亮度系数分开保存
 static uint8_t s_fade_brightness = 255;
@@ -37,6 +50,7 @@ static void apply_brightness(void) {
 }
 
 void rgb_power_on(void) {
+  bus_mutex_create();  // setup() 里调用，早于仿真任务启动，不会和 rgb_show 抢着创建
   pinMode(PIN_LED_POWER, OUTPUT);
   digitalWrite(PIN_LED_POWER, LED_POWER_ON_LEVEL);
 }
@@ -121,8 +135,28 @@ void rgb_set_hsv(uint32_t index, uint16_t hue, uint16_t light) {
 }
 
 void rgb_show(void) {
+  // 超时只是保险：万一锁没被释放（例如任务被强制删除），宁可不同步也不卡死
+  bool locked = s_bus_mutex && xSemaphoreTake(s_bus_mutex, pdMS_TO_TICKS(50)) == pdTRUE;
+  s_show_start_us = micros();
   FastLED.show();
   delayMicroseconds(80);
+  if (locked) xSemaphoreGive(s_bus_mutex);
+}
+
+// FastLED 3.10 在 ESP32-S3 上不用 DMA（库里注明 S3 的 DMA 有 bug），RMT 发送靠中断
+// 每 ~1.5 ms 补一次数据。ADC2 单次读取会在本核短暂关中断，恰好碰上发送时补数据就会
+// 迟到，灯珠把空档当成帧结束，后面的数据错位几颗灯（蛇形走线下表现为水面附近隔行
+// 长短不一，约 1 帧）。所以读 ADC 前先等这一帧发完，期间也不让下一帧开始。
+bool rgb_quiet_begin(void) {
+  if (!s_bus_mutex) return false;  // 灯板还没上电（开机测电池），无需同步
+  if (xSemaphoreTake(s_bus_mutex, pdMS_TO_TICKS(50)) != pdTRUE) return false;
+  uint32_t elapsed = micros() - s_show_start_us;
+  if (elapsed < RGB_FRAME_US) delayMicroseconds(RGB_FRAME_US - elapsed);
+  return true;
+}
+
+void rgb_quiet_end(bool locked) {
+  if (locked) xSemaphoreGive(s_bus_mutex);
 }
 
 void rgb_set_brightness(uint8_t brightness) {

@@ -42,6 +42,9 @@
 #define VBAT_DIM_MIN_SCALE    90     // 0~255，最暗时保留的亮度比例
 #define VBAT_CUTOFF_MV        3300   // 持续低于此电压 → 关灯并深度睡眠
                                      // （原 3200；4.20 V 实测 ADC 读高约 36 mV，低压段无法校准，留 100 mV 余量）
+#define VBAT_BOOT_MIN_MV      3400   // 开机（含唤醒）时空载电压低于此值不点灯，直接回去睡。
+                                     // 比 CUTOFF 高 100 mV 作回差：电池快空时空载电压会回升到 CUTOFF 以上，
+                                     // 没有回差就会"一摸亮一下，3 秒后又灭"
 
 // 1 = 每秒在串口打印一次 VBAT / ADC 读数（上板测试用），量产改为 0
 #define BATTERY_DEBUG_LOG     1

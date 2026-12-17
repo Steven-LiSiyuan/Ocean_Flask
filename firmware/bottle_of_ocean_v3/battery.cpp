@@ -7,6 +7,7 @@
  */
 #include "battery.h"
 #include "board_v3.h"
+#include "rgb.h"
 #include <Arduino.h>
 
 #define SAMPLE_PERIOD_MS   500
@@ -16,9 +17,14 @@
 static float    s_vbat_mv = 0.0f;
 static uint32_t s_last_ms = 0;
 static uint8_t  s_low_count = 0;
+static uint16_t s_last_adc_mv = 0;   // 最近一次原始 ADC 读数（调试打印用）
 
 static bool sample_mv(float* out) {
+    // 避开灯珠数据发送：ADC2 读取会短暂关中断，打断 RMT 补数据导致闪烁
+    bool locked = rgb_quiet_begin();
     uint32_t adc_mv = analogReadMilliVolts(PIN_ADC_VBAT);
+    rgb_quiet_end(locked);
+    s_last_adc_mv = (uint16_t)adc_mv;
     // 分压后 0.5~2.5 V 之外视为无效读数（ADC2 被 Wi-Fi 占用时会返回 0）
     if (adc_mv < 500 || adc_mv > 2500) return false;
     *out = (float)adc_mv * VBAT_DIVIDER_RATIO;
@@ -46,7 +52,9 @@ void battery_init(void) {
         delay(2);
     }
     s_vbat_mv = (n > 0) ? (sum / n) : 0.0f;
-    s_low_count = (s_vbat_mv > 0.0f && s_vbat_mv < (float)VBAT_CUTOFF_MV) ? CRITICAL_COUNT : 0;
+    // 开机时灯板还没上电，测到的是空载电压，所以用更高的 VBAT_BOOT_MIN_MV（回差）；
+    // 运行中带载后仍按 VBAT_CUTOFF_MV 判定
+    s_low_count = (s_vbat_mv > 0.0f && s_vbat_mv < (float)VBAT_BOOT_MIN_MV) ? CRITICAL_COUNT : 0;
     s_last_ms = millis();
 }
 
@@ -59,6 +67,10 @@ void battery_update(void) {
     if (!sample_mv(&v)) return;
     s_vbat_mv = (s_vbat_mv <= 0.0f) ? v : (1.0f - EMA_ALPHA) * s_vbat_mv + EMA_ALPHA * v;
     update_critical();
+}
+
+uint16_t battery_get_adc_mv(void) {
+    return s_last_adc_mv;
 }
 
 uint16_t battery_get_mv(void) {

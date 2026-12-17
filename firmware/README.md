@@ -63,10 +63,11 @@ pio device monitor      # 串口日志，115200
 | `qmi8658.cpp/.h`（新） | QMI8658A 最小驱动：软复位、WHO_AM_I=0x05 检查、只开加速度计（±4g，约 125 Hz），小端读数，睡眠时关加速度计和内部振荡器。初始化时先打开内部振荡器再软复位，并等待 RST_RESULT=0x80（上板发现：深睡唤醒后振荡器仍是关的，软复位完成不了，三轴读数卡在 +4 g） |
 | `mpu6050.cpp/.h` | 删除 |
 | `gravity.cpp` | 改用 QMI8658A；接口不变 |
-| `rgb.cpp/.h` | 新增 `rgb_power_on()/rgb_power_off()`（高有效；断电前把 DIN 拉低防倒灌）；FastLED 总电流上限 600 mA；实际亮度 = 渐变亮度 × 电池系数 |
-| `battery.cpp/.h`（新） | 每 500 ms 采样 VBAT 并滤波；3.55 V 以下线性调暗，到 3.30 V 时只剩约 35%；持续低于 3.30 V 约 3 秒就关灯深睡（原为 3.20 V；ADC 在 4.20 V 时读高约 36 mV，低压段没法用稳压电源校准，所以留出 100 mV 余量） |
-| `sleep_manager.cpp/.h` | 睡前用 `rgb_power_off()`（原来是写 HIGH）；新增 `sleep_manager_sleep_now()` |
-| `bottle_of_ocean_v3.ino` | 开机先测电池，欠压直接回去睡；灯板上电改为 HIGH；IMU 初始化失败不再 `return`（原来会导致永远不休眠、一直耗电），改为继续运行，只是水面不随倾斜变化；无操作睡眠时间 15 s → 30 s |
+| `rgb.cpp/.h` | 新增 `rgb_power_on()/rgb_power_off()`（高有效；断电前把 DIN 拉低防倒灌）；FastLED 总电流上限 600 mA；实际亮度 = 渐变亮度 × 电池系数；新增 `rgb_quiet_begin()/rgb_quiet_end()`，电池 ADC 读取等灯珠这一帧发完再读（上板发现：ADC2 读取打断 RMT 发送，灯板约每 2–3 秒闪一帧，水面附近隔行错位） |
+| `battery.cpp/.h`（新） | 每 500 ms 采样 VBAT 并滤波；3.55 V 以下线性调暗，到 3.30 V 时只剩约 35%；持续低于 3.30 V 约 3 秒就关灯深睡（原为 3.20 V；ADC 在 4.20 V 时读高约 36 mV，低压段没法用稳压电源校准，所以留出 100 mV 余量）；开机/唤醒时空载电压低于 3.40 V 不点灯、直接回去睡（100 mV 回差，防止电池快空时摸一下亮 3 秒又灭） |
+| `sleep_manager.cpp/.h` | 睡前用 `rgb_power_off()`（原来是写 HIGH）；新增 `sleep_manager_sleep_now()`；`sleep_manager_reset_timer()` 现在会真正重新计无操作时间（原来只改了一个超时判断不用的变量） |
+| `wifi_provisioning.cpp` | 原来进了配网只有配网成功或断电才能退出，期间不睡眠、约 0.3 A 一直耗电。现在：再按 6 下退出；没有手机连着热点满 1 分钟自动退出；总时长上限 5 分钟。退出后回到液体画面，30 秒无操作睡眠从头计时 |
+| `bottle_of_ocean_v3.ino` | 开机先测电池，欠压直接回去睡；灯板上电改为 HIGH；IMU 初始化失败不再 `return`（原来会导致永远不休眠、一直耗电），改为继续运行，只是水面不随倾斜变化；无操作睡眠时间 15 s → 30 s；`Serial.setTxTimeoutMs(0)`，插着 USB 但没开串口监视器时打印不阻塞 `loop()`（上板发现：否则每次打印最多卡 2 s，6 连击失效）；配网期间自己检测触摸，6 连击退出配网 |
 
 ## 上板后要确认
 
