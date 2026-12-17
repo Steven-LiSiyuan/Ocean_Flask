@@ -27,6 +27,9 @@ uint8_t rgb_get_brightness(void);
 void rgb_power_on(void);                 // 灯板上电（GPIO4 = HIGH）
 void rgb_power_off(void);                // 灯板断电（GPIO4 = LOW），DIN 拉低
 void rgb_set_power_scale(uint8_t scale); // 电池亮度系数 0~255
+// 读 ADC 前调用：等当前一帧灯珠数据发完，并在 rgb_quiet_end() 之前不让下一帧开始
+bool rgb_quiet_begin(void);
+void rgb_quiet_end(bool locked);         // 传入 rgb_quiet_begin() 的返回值
 
 #endif // !__RGB_H_
 

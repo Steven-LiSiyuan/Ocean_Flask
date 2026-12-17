@@ -13,6 +13,8 @@ void battery_init(void);
 void battery_update(void);
 // 滤波后的电池电压（mV），尚无有效采样时返回 0
 uint16_t battery_get_mv(void);
+// 最近一次 GPIO14 原始读数（mV，分压后），不额外触发 ADC
+uint16_t battery_get_adc_mv(void);
 // 根据电压给出的灯板亮度系数（0~255，255 = 不限制）
 uint8_t battery_get_led_scale(void);
 // 运行中：电压持续低于 VBAT_CUTOFF_MV；battery_init() 之后：开机电压低于 VBAT_BOOT_MIN_MV

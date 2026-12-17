@@ -144,7 +144,7 @@ static void battery_service(void) {
   if (millis() - s_bat_dbg >= 1000) {
     s_bat_dbg = millis();
     Serial.printf("[bat] VBAT=%u mV (filtered)  adc_pin=%u mV  led_scale=%u\n",
-                  battery_get_mv(), (unsigned)analogReadMilliVolts(PIN_ADC_VBAT),
+                  battery_get_mv(), (unsigned)battery_get_adc_mv(),
                   battery_get_led_scale());
   }
 #endif
