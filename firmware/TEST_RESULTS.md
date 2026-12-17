@@ -127,6 +127,7 @@ TEST_PLAN 2.2 的预期值已经改正。
 | `qmi8658.cpp` | 修复深睡唤醒后 QMI8658A 软复位失败（见 6.2.1） |
 | `board_v3.h` | `VBAT_CUTOFF_MV` 3200 → 3300；新增 `BATTERY_DEBUG_LOG`（1 = 每秒打印电池读数，测试期间开着，量产改为 0） |
 | `bottle_of_ocean_v3.ino` | 无操作睡眠时间 15 s → 30 s；`BATTERY_DEBUG_LOG` 的打印 |
+| `board_v3.h` / `battery.cpp` | 新增 `VBAT_BOOT_MIN_MV` = 3400：开机/唤醒时空载电压要 ≥ 3.40 V 才点灯，运行中仍是低于 3.30 V 约 3 秒关机。起因：只插 USB、不接电池时，灯一亮 VBAT 被拉到 3.30 V 以下，3 秒后睡下；睡下后空载电压回到约 4.2 V，摸一下又亮，循环往复。真实电池快空时也会有同样的现象，只是幅度小 |
 
 ## 还没做的
 

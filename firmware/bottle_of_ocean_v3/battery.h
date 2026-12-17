@@ -15,5 +15,5 @@ void battery_update(void);
 uint16_t battery_get_mv(void);
 // 根据电压给出的灯板亮度系数（0~255，255 = 不限制）
 uint8_t battery_get_led_scale(void);
-// 电压持续低于 VBAT_CUTOFF_MV
+// 运行中：电压持续低于 VBAT_CUTOFF_MV；battery_init() 之后：开机电压低于 VBAT_BOOT_MIN_MV
 bool battery_is_critical(void);

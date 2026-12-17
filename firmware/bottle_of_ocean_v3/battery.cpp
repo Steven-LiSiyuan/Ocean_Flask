@@ -46,7 +46,9 @@ void battery_init(void) {
         delay(2);
     }
     s_vbat_mv = (n > 0) ? (sum / n) : 0.0f;
-    s_low_count = (s_vbat_mv > 0.0f && s_vbat_mv < (float)VBAT_CUTOFF_MV) ? CRITICAL_COUNT : 0;
+    // 开机时灯板还没上电，测到的是空载电压，所以用更高的 VBAT_BOOT_MIN_MV（回差）；
+    // 运行中带载后仍按 VBAT_CUTOFF_MV 判定
+    s_low_count = (s_vbat_mv > 0.0f && s_vbat_mv < (float)VBAT_BOOT_MIN_MV) ? CRITICAL_COUNT : 0;
     s_last_ms = millis();
 }
 

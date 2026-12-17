@@ -64,7 +64,7 @@ pio device monitor      # 串口日志，115200
 | `mpu6050.cpp/.h` | 删除 |
 | `gravity.cpp` | 改用 QMI8658A；接口不变 |
 | `rgb.cpp/.h` | 新增 `rgb_power_on()/rgb_power_off()`（高有效；断电前把 DIN 拉低防倒灌）；FastLED 总电流上限 600 mA；实际亮度 = 渐变亮度 × 电池系数 |
-| `battery.cpp/.h`（新） | 每 500 ms 采样 VBAT 并滤波；3.55 V 以下线性调暗，到 3.30 V 时只剩约 35%；持续低于 3.30 V 约 3 秒就关灯深睡（原为 3.20 V；ADC 在 4.20 V 时读高约 36 mV，低压段没法用稳压电源校准，所以留出 100 mV 余量） |
+| `battery.cpp/.h`（新） | 每 500 ms 采样 VBAT 并滤波；3.55 V 以下线性调暗，到 3.30 V 时只剩约 35%；持续低于 3.30 V 约 3 秒就关灯深睡；开机/唤醒时空载电压低于 3.40 V 不点灯、直接回去睡（100 mV 回差，防止电池快空时摸一下亮 3 秒又灭）（原为 3.20 V；ADC 在 4.20 V 时读高约 36 mV，低压段没法用稳压电源校准，所以留出 100 mV 余量） |
 | `sleep_manager.cpp/.h` | 睡前用 `rgb_power_off()`（原来是写 HIGH）；新增 `sleep_manager_sleep_now()` |
 | `bottle_of_ocean_v3.ino` | 开机先测电池，欠压直接回去睡；灯板上电改为 HIGH；IMU 初始化失败不再 `return`（原来会导致永远不休眠、一直耗电），改为继续运行，只是水面不随倾斜变化；无操作睡眠时间 15 s → 30 s |
 
