@@ -1,6 +1,6 @@
 # Ocean Flask v3 上板测试计划
 
-适用于：`hardware/` 中的 v3 板（主控板 + LED 板），`firmware/` 中的固件。实际打样的板子丝印为 v4，固件相关的电路与 v3 相同。第一块板的测试结果记录在 [TEST_RESULTS.md](TEST_RESULTS.md)。
+适用于：`hardware/` 中的 v3 / v4 板（主控板 + LED 板），`firmware/` 中的固件。v4 与 v3 在固件相关的电路上相同。第一块板的测试结果记录在 [TEST_RESULTS.md](TEST_RESULTS.md)。
 目标：板子到手后，按顺序一步步确认硬件和固件都正常，任何一步不通过就停下来排查，不要跳到下一步。
 
 每一步都有 **操作**、**预期结果 / 通过标准**。最后有一张记录表，测完填上。

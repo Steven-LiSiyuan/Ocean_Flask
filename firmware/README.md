@@ -2,7 +2,7 @@
 
 基于 hei_mao35 的原项目「电子海洋」（GPL-3.0）和 Leon🏸 的公开复刻 [Leon54988/bottle_of_ocean](https://github.com/Leon54988/bottle_of_ocean)（`bottle_of_ocean5`，2025-09-11）移植到本仓库的 v3 硬件（`hardware/schematic_v3.pdf`）。流体仿真、潮汐水位、触摸休眠、6 连击配网这些功能都保持原样，只改了和 v3 硬件有关的部分。
 
-> 状态（2026-12-17）：**主控板部分已上板测试**（TEST_PLAN 第 2–7 节），灯板还没接。实际打样的板子丝印为 **v4**，与 v3 原理图在固件用到的电路上没有区别。测试结果和发现的问题见 [TEST_RESULTS.md](TEST_RESULTS.md)，下面"上板后要确认"一节也已按结果更新。
+> 状态（2026-12-17）：**主控板部分已上板测试**（TEST_PLAN 第 2–7 节），灯板还没接。实际打样的板子是 **v4**（设计文件见 [../hardware](../hardware)），与 v3 在固件用到的电路上没有区别。测试结果和发现的问题见 [TEST_RESULTS.md](TEST_RESULTS.md)，下面"上板后要确认"一节也已按结果更新。
 
 ## 编译
 
