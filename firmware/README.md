@@ -2,7 +2,7 @@
 
 基于 hei_mao35 的原项目「电子海洋」（GPL-3.0）和 Leon🏸 的公开复刻 [Leon54988/bottle_of_ocean](https://github.com/Leon54988/bottle_of_ocean)（`bottle_of_ocean5`，2025-09-11）移植到本仓库的 v3 硬件（`hardware/schematic_v3.pdf`）。流体仿真、潮汐水位、触摸休眠、6 连击配网这些功能都保持原样，只改了和 v3 硬件有关的部分。
 
-> 状态：**能编译，还没有上板测试**（板子未到）。下面"上板后要确认"一节列出了需要实物验证的地方。
+> 状态（2026-12-17）：**主控板部分已上板测试**（TEST_PLAN 第 2–7 节），灯板还没接。实际打样的板子是 **v4**（设计文件见 [../hardware](../hardware)），与 v3 在固件用到的电路上没有区别。测试结果和发现的问题见 [TEST_RESULTS.md](TEST_RESULTS.md)，下面"上板后要确认"一节也已按结果更新。
 
 ## 编译
 
@@ -14,6 +14,16 @@ pio run                 # 编译
 pio run -t upload       # 通过板上 Type-C 下载
 pio device monitor      # 串口日志，115200
 ```
+
+电脑上有蓝牙串口等其他 COM 口时，建议指定端口：`pio run -t upload --upload-port COM4`、`pio device monitor -p COM4`。
+
+**不重新编译、直接烧上次的固件**：pioarduino 平台下 `pio run -t nobuild -t upload` 会因为缺少要写入的文件列表而报错（`Invalid value for '<address> <filename>...'`），改用 esptool 直接写编译生成的合并镜像（bootloader + 分区表 + 应用，从 0x0 开始）：
+
+```powershell
+& "$env:USERPROFILE\.platformio\penv\Scripts\python.exe" "$env:USERPROFILE\.platformio\packages\tool-esptoolpy\esptool.py" --chip esp32s3 --port COM4 write-flash 0x0 .pio\build\ocean_flask_v3\firmware.factory.bin
+```
+
+板子没有触摸会在 30 秒后深度睡眠，USB 随之断开、COM 口消失。烧录或开串口前先按住触摸铜箔把它唤醒。
 
 - 平台：[pioarduino](https://github.com/pioarduino/platform-espressif32) `55.03.39` → arduino-esp32 **3.3.9**（原项目用 3.0.2，同为 3.x）。PlatformIO 官方的 espressif32 平台只支持到 arduino-esp32 2.x，所以用 pioarduino。
 - 库：FastLED 3.10.3（从 GitHub 拉取）。
@@ -32,7 +42,7 @@ pio device monitor      # 串口日志，115200
 | USB CDC On Boot | Enabled（想在 Type-C 上看日志时） |
 | 库 | FastLED 3.10.x |
 
-## v3 引脚（已对照原理图核对）
+## v3 引脚（已对照原理图核对；USB、TOUCH、SDA/SCL、ADC_VBAT 已在 v4 板上实测）
 
 | 网络 | GPIO | 说明 |
 | --- | --- | --- |
@@ -49,22 +59,22 @@ pio device monitor      # 串口日志，115200
 
 | 文件 | 改动 |
 | --- | --- |
-| `board_v3.h`（新） | v3 引脚、电流上限、低电量阈值 |
-| `qmi8658.cpp/.h`（新） | QMI8658A 最小驱动：软复位、WHO_AM_I=0x05 检查、只开加速度计（±4g，约 125 Hz），小端读数，睡眠时关加速度计和内部振荡器 |
+| `board_v3.h`（新） | v3 引脚、电流上限、低电量阈值、`BATTERY_DEBUG_LOG`（1 = 每秒打印电池读数，上板测试用，量产改 0） |
+| `qmi8658.cpp/.h`（新） | QMI8658A 最小驱动：软复位、WHO_AM_I=0x05 检查、只开加速度计（±4g，约 125 Hz），小端读数，睡眠时关加速度计和内部振荡器。初始化时先打开内部振荡器再软复位，并等待 RST_RESULT=0x80（上板发现：深睡唤醒后振荡器仍是关的，软复位完成不了，三轴读数卡在 +4 g） |
 | `mpu6050.cpp/.h` | 删除 |
 | `gravity.cpp` | 改用 QMI8658A；接口不变 |
 | `rgb.cpp/.h` | 新增 `rgb_power_on()/rgb_power_off()`（高有效；断电前把 DIN 拉低防倒灌）；FastLED 总电流上限 600 mA；实际亮度 = 渐变亮度 × 电池系数 |
-| `battery.cpp/.h`（新） | 每 500 ms 采样 VBAT 并滤波；3.55 V 以下线性调暗，到 3.30 V 时只剩约 35%；持续低于 3.20 V 约 3 秒就关灯深睡 |
+| `battery.cpp/.h`（新） | 每 500 ms 采样 VBAT 并滤波；3.55 V 以下线性调暗，到 3.30 V 时只剩约 35%；持续低于 3.30 V 约 3 秒就关灯深睡（原为 3.20 V；ADC 在 4.20 V 时读高约 36 mV，低压段没法用稳压电源校准，所以留出 100 mV 余量） |
 | `sleep_manager.cpp/.h` | 睡前用 `rgb_power_off()`（原来是写 HIGH）；新增 `sleep_manager_sleep_now()` |
-| `bottle_of_ocean_v3.ino` | 开机先测电池，欠压直接回去睡；灯板上电改为 HIGH；IMU 初始化失败不再 `return`（原来会导致永远不休眠、一直耗电），改为继续运行，只是水面不随倾斜变化 |
+| `bottle_of_ocean_v3.ino` | 开机先测电池，欠压直接回去睡；灯板上电改为 HIGH；IMU 初始化失败不再 `return`（原来会导致永远不休眠、一直耗电），改为继续运行，只是水面不随倾斜变化；无操作睡眠时间 15 s → 30 s |
 
 ## 上板后要确认
 
 完整的分步测试流程（含 Windows 编译环境配置和每一步的通过标准）见 [TEST_PLAN.md](TEST_PLAN.md)。下面是最关键的几项摘要。
 
-1. **倾斜方向**：QMI8658A 在 PCB 上的朝向和原来的 MPU-6050 不一定相同。倾斜瓶子看水流方向，不对就改 `gravity.cpp` 里的 `GX_FROM_AX / GY_FROM_AY / GX_SIGN / GY_SIGN`。
-2. **IMU 通讯**：串口出现 `gravity_sensor_start failed: -1` 说明 0x6A 没应答或 WHO_AM_I 不对，先查 SA0（R19）和 I2C 上拉。
-3. **电池读数**：开机日志会打印 `VBAT = xxxx mV`，用万用表对比；偏差大就调 `VBAT_DIVIDER_RATIO`。注意 GPIO14 是 ADC2，Wi-Fi 联网（NTP 校时、配网）期间读数可能失败，代码会丢弃失败的读数。
+1. **倾斜方向**：已测出 QMI8658A 的轴向（见 TEST_RESULTS.md 6.2）。按灯板和主控板背对背对折的装法推算，`gravity.cpp` 里的默认设置（`gx = −ax`，`gy = −ay`）应该就是对的，还要接上灯板实际看水流方向确认（TEST_PLAN 8.3）。
+2. **IMU 通讯**：✓ 已确认（0x6A，WHO_AM_I=0x05）。深睡唤醒后读数异常的问题已修复。串口出现 `gravity_sensor_start failed: -1` 说明 0x6A 没应答、WHO_AM_I 不对，或者软复位没完成（会先打印 `[qmi] soft reset not done`）。
+3. **电池读数**：4.20 V 时读数偏高约 36 mV（+0.9%），在 ±50 mV 以内，`VBAT_DIVIDER_RATIO` 暂不改。**插着 USB 时 TP5400 会给 VBAT 充电，用稳压电源模拟电池时 VBAT 会被顶到约 4.16 V 并来回跳**，所以低压段没法边插 USB 边校准，留到 TEST_PLAN 8.5 拔 USB 验证。注意 GPIO14 是 ADC2，Wi-Fi 联网（NTP 校时、配网）期间读数可能失败，代码会丢弃失败的读数。
 4. **灯板电流**：FastLED 的功耗模型按 5050 灯珠估算，对 1010 灯珠偏保守。满亮时用电源表测一下实际电流，再决定 `LED_MAX_CURRENT_MA` 要不要调。
 5. **低压颜色**：灯珠直接接 VBAT，低于约 3.5 V 时蓝色可能变暗或偏色，看实际效果调整 `VBAT_DIM_*` 阈值。
 6. **深睡电流**：睡眠时 GPIO4 释放，靠 R17 下拉保持 Q3 关断，测一下睡眠电流确认灯板确实断电。

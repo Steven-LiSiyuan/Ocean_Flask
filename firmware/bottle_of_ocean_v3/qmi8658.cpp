@@ -43,8 +43,22 @@ static bool rd(uint8_t reg, uint8_t* buf, uint8_t len) {
 
 bool qmi8658_begin(uint8_t dev_addr) {
     s_addr = dev_addr;
-    wr(REG_RESET, 0xB0);          // 软复位，最长 15 ms
-    delay(20);
+    // 深度睡眠期间 QMI8658A 不断电，qmi8658_enter_sleep() 关掉的内部振荡器（CTRL1 bit0=1）
+    // 唤醒后仍是关的。振荡器关着时软复位完成不了（上板实测：唤醒后 RST_RESULT=0x00，
+    // 数据寄存器停在 0x7FFF / 温度 0x8000），所以先打开振荡器，再软复位。
+    wr(REG_CTRL1, CTRL1_ADDR_AI | CTRL1_LE);
+    delay(5);
+    wr(REG_RESET, 0xB0);          // 软复位，手册最长 15 ms
+    uint8_t rst = 0;
+    uint32_t t0 = millis();
+    do {
+        delay(2);
+        rd(REG_RST_RESULT, &rst, 1);
+    } while (rst != 0x80 && millis() - t0 < 50);
+    if (rst != 0x80) {
+        Serial.printf("[qmi] soft reset not done, RST_RESULT=0x%02X\n", rst);
+        return false;
+    }
     uint8_t v = 0;
     if (!rd(REG_WHO_AM_I, &v, 1) || v != QMI8658_WHO_AM_I_VAL) return false;
     // 地址自增（连读 6 字节需要），小端输出，INT1/INT2 保持高阻
