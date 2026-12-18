@@ -178,6 +178,7 @@ FastLED 3.10.3 在 ESP32-S3 上不用 DMA（库里注明 S3 的 DMA 有 bug）�
 | `rgb.cpp` / `battery.cpp` | 电池 ADC 读取避开灯珠数据发送，修复灯板约每 2–3 秒闪一帧（见上文“灯板闪烁”，已验证） |
 | `board_info.cpp/.h`（新）/ `bottle_of_ocean_v3.ino` | 9 连击滚动显示丝印上的两行字，见 TEST_PLAN 5.4。上板确认文字位置和方向正确；原来开头的猫猫图案按要求去掉，触发次数从 12 下改为 9 下（改后待验证）。连击改为停手约 0.8 秒后按次数判断，6 连击进配网也因此晚约 0.8 秒响应 |
 | `time_sync.cpp/.h` / `water_sim.cpp` | 水色按时段变化：早上薄荷绿、下午天蓝、晚上原来的紫色，交界处渐变；时间没校准时固定紫色（待验证，需要先联网校时） |
+| `bottle_of_ocean_v3.ino` / `sleep_manager.cpp` | 无操作睡眠时间 30 s → 15 s（测试阶段用 30 s 方便操作，测完改回原项目的 15 s） |
 | `bottle_of_ocean_v3.ino` | `Serial.setTxTimeoutMs(0)`：插着 USB 但没开串口监视器时打印不再阻塞，6 连击恢复正常（待验证） |
 
 ## 还没做的

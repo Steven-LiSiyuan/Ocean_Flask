@@ -258,20 +258,20 @@ pio device monitor
 
 ```
 VBAT = 3700 mV
-Sleep manager initialized: key_pin=2, timeout=30000 ms
+Sleep manager initialized: key_pin=2, timeout=15000 ms
 System initialized successfully
 ```
 
 记下 `VBAT = ` 的数值，第 7 节要用。
 
-> 注意：没有触摸的话，30 秒后板子会进深度睡眠，USB 会断开，COM 口消失。这是正常的。要继续操作就摸一下触摸铜箔唤醒，或一直按住不放。
+> 注意：没有触摸的话，15 秒后板子会进深度睡眠，USB 会断开，COM 口消失。这是正常的。要继续操作就摸一下触摸铜箔唤醒，或一直按住不放。
 >
 > 唤醒后 USB 要重新枚举，监视器重新连上之前打印的开头几行（`VBAT = …`、`System initialized successfully`）会丢掉；PlatformIO 的监视器有时要按一下任意键才会重连。需要看电池读数时用 `BATTERY_DEBUG_LOG` 的每秒打印（第 7 节）。
 
 ### 4.3 以后重新烧录
 
 1. 先摸触摸铜箔把板子唤醒（COM 口出现）。
-2. 30 秒内点 Upload；或者一直按住触摸，板子就不会睡。
+2. 15 秒内点 Upload；或者一直按住触摸，板子就不会睡。
 
 ### 4.4 救砖（固件卡死、COM 口不出现）
 
@@ -298,14 +298,14 @@ System initialized successfully
 ### 5.2 睡眠和唤醒
 
 1. 上电后不碰板子，看串口。
-2. 30 秒后应该打印 `Starting sleep preparation: fading brightness to 0`，然后 `Entering deep sleep mode...`，COM 口断开。
+2. 15 秒后应该打印 `Starting sleep preparation: fading brightness to 0`，然后 `Entering deep sleep mode...`，COM 口断开。
 3. 摸一下触摸。
 
 **通过标准：**
 
-- 松手约 30 秒后开始渐暗，渐暗结束后自动睡眠。
+- 松手约 15 秒后开始渐暗，渐暗结束后自动睡眠。
 - 摸一下就唤醒，串口重新出现，打印 `Woke up from deep sleep by key press`。
-- 一直按住时不会睡；松手后重新计时 30 秒。
+- 一直按住时不会睡；松手后重新计时 15 秒。
 
 ### 5.3 6 连击
 
@@ -322,7 +322,7 @@ System initialized successfully
 - 停手约 0.8 秒后，串口打印 `[info] 9-tap detected` 和 `[info] showing board info`。
 - 灯板依次滚动 `Ocean_Flask_v4`、`For Lanstine`，共播放 2 遍（约 23 秒）后自动回到水的画面。
 - 播放中摸一下，立刻回到水的画面。
-- 回到水的画面后，不碰触摸约 30 秒进入睡眠。
+- 回到水的画面后，不碰触摸约 15 秒进入睡眠。
 - 方向：默认把瓶子**逆时针转 90°** 看时字是正的，从左往右读，和丝印一致。字是镜像的就把 `board_info.cpp` 里的 `INFO_MIRROR` 改成 1；想顺时针转着看，就把 `INFO_READ_BOTTOM_TO_TOP` 改成 0。
 
 ---
@@ -500,7 +500,7 @@ VBAT 用稳压电源设定，**USB 只连数据、不连 VBUS**，看串口。
 ## 9. 睡眠电流
 
 1. 稳压电源 3.80 V 接 VBAT，拔 USB，用万用表电流档（µA / mA）串在电源和 VBAT 之间（或用电源自带的电流显示，但精度可能不够）。
-2. 等板子自动进入深度睡眠（约 30 秒）。
+2. 等板子自动进入深度睡眠（约 15 秒）。
 3. 读电流。
 
 **通过标准：**
@@ -562,7 +562,7 @@ VBAT 用稳压电源设定，**USB 只连数据、不连 VBUS**，看串口。
 | 进入配网后，3 秒内再点 6 下 | 串口打印 `[prov] 6-tap detected: exit provisioning`，图标消失，回到水的画面 |
 | 进入配网后什么都不做，手机也不连热点 | 约 60 秒后打印 `[prov] no phone connected for 60 s, exit provisioning`，回到水的画面 |
 | 手机连上热点后停在配网页面不动 | 不会在 60 秒时退出；手机断开 60 秒后才退出；从进入算起最多 5 分钟一定退出 |
-| 任一方式退出后，不碰触摸 | 再过约 30 秒渐暗睡眠（无操作计时从退出时重新开始） |
+| 任一方式退出后，不碰触摸 | 再过约 15 秒渐暗睡眠（无操作计时从退出时重新开始） |
 
 注意：ESP32-S3 只支持 **2.4 GHz** Wi-Fi，5 GHz 网络会连不上。
 

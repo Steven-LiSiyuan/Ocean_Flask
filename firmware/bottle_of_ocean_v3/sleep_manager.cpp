@@ -24,7 +24,7 @@
 #include <esp_sleep.h>
 
 #define KEY_PIN_DEFAULT PIN_TOUCH
-#define IDLE_TIMEOUT_MS_DEFAULT 30000
+#define IDLE_TIMEOUT_MS_DEFAULT 15000
 #define BRIGHTNESS_FADE_STEP 5
 #define BRIGHTNESS_FADE_DELAY_MS 20
 #define BRIGHTNESS_MAX 255
@@ -293,7 +293,7 @@ void sleep_manager_update(void) {
   
   // 检查是否超时
   // 只关心“松开”（高电平）持续的时间：
-  // 要求：如果按键被释放（IO2 为高电平）持续 idle_timeout_ms（固件里设为 30 秒），则进入休眠；
+  // 要求：如果按键被释放（IO2 为高电平）持续 idle_timeout_ms（固件里设为 15 秒），则进入休眠；
   // 其间如果 IO2 被拉低，则在再次变为高电平时重新开始计时。
   if (s_last_key_release_time == 0) {
     // 还没有记录过“松开时间”，不进行休眠判断

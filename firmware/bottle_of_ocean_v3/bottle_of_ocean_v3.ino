@@ -12,7 +12,7 @@
  *  - IMU 换成 QMI8658A（gravity.cpp / qmi8658.cpp）
  *  - 灯板电源 GPIO4 改为高有效（rgb_power_on / rgb_power_off）
  *  - 新增电池电压采样：低电量调暗，过低时关灯睡眠（battery.cpp）
- *  - 上板测试后：无操作睡眠时间 15 s → 30 s；可选每秒打印电池读数（BATTERY_DEBUG_LOG）
+ *  - 上板测试后：无操作睡眠时间测试时一度改为 30 s，之后改回 15 s；可选每秒打印电池读数（BATTERY_DEBUG_LOG）
  */
 
 #include "panel_config.h"
@@ -32,7 +32,7 @@ static sim_mode_t g_boot_mode = SIM_MODE_WATER;
 
 // 睡眠管理配置
 #define SLEEP_KEY_PIN PIN_TOUCH
-#define SLEEP_IDLE_TIMEOUT_MS 30000  // 30秒
+#define SLEEP_IDLE_TIMEOUT_MS 15000  // 15秒
 
 
 // ---------------- 连击 ----------------
@@ -191,7 +191,7 @@ void loop() {
       wifi_provisioning_update();  // 内部处理 1 分钟超时
     }
     if (!wifi_provisioning_is_active()) {
-      // 回到液体画面：无操作睡眠从现在重新计 30 秒
+      // 回到液体画面：无操作睡眠从现在重新计时
       reset_taps();
       sleep_manager_reset_timer();
     }
