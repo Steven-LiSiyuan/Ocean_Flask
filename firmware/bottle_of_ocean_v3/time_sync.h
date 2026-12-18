@@ -23,10 +23,10 @@ void time_sync_init(void);
 // 在“手动唤醒”（按键从深度睡眠唤醒）时调用，触发后台 NTP 同步
 void time_sync_on_manual_wakeup(void);
 
-// 根据当前本地时间（时）计算蓝色通道的值：
-// - 0:00 -> 12:00 逐小时从 0 增加到 255
-// - 12:00 -> 24:00 逐小时从 255 降到 0
-uint8_t time_sync_get_blue(void);
+// 根据当前本地时间给出水的颜色（只决定色调，亮度由仿真决定）：
+// 早上薄荷绿、下午天蓝、晚上紫色，交界处渐变。时间还没校准时固定用晚上的紫色。
+// 颜色和时间点在 time_sync.cpp 的 s_color_keys[] 里修改。
+void time_sync_get_color(uint8_t* r, uint8_t* g, uint8_t* b);
 
 // 根据当前本地时间计算潮位因子（0.0 = 最低潮, 1.0 = 最高潮）
 // 实现为“8 段分段线性近似”的潮差曲线，你可以在 time_sync.cpp 里修改

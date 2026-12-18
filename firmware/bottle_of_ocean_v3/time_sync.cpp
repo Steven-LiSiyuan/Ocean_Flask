@@ -119,9 +119,10 @@ static void do_ntp_sync(void) {
                       info.tm_min,
                       info.tm_sec);
 
-        // 同步成功后，计算并打印一次当前蓝色值，方便在串口监视器中观察
-        uint8_t blue = time_sync_get_blue();
-        Serial.printf("[time_sync] 当前蓝色值：%u\n", blue);
+        // 同步成功后，打印一次当前水色，方便在串口监视器中观察
+        uint8_t r, g, b;
+        time_sync_get_color(&r, &g, &b);
+        Serial.printf("[time_sync] 当前水色 RGB = (%u, %u, %u)\n", r, g, b);
     } else {
         Serial.println("[time_sync] NTP 同步超时");
     }
@@ -173,39 +174,55 @@ void time_sync_on_manual_wakeup(void) {
     }
 }
 
-uint8_t time_sync_get_blue(void) {
+// ------------------ 一天中的水色 ------------------
+// 只决定色调（饱和度）；亮度由仿真的水量决定，最亮一格的最大通道恒为 PANEL_LED_VALUE_MAX。
+// 灯珠离眼睛很近，三种颜色都掺了一些白，饱和度比纯色低。
+typedef struct { float hour; uint8_t r, g, b; } color_key_t;
+
+#define COLOR_MORNING    110, 255, 150   // 早上：薄荷绿
+#define COLOR_AFTERNOON   90, 165, 255   // 下午：天蓝
+#define COLOR_NIGHT      255,   0,  75   // 晚上：原来的紫色（时间没校准时看到的就是它）
+
+// 按时间排序；相邻两个关键点之间线性渐变，最后一个和第一个（+24 h）之间也一样
+static const color_key_t s_color_keys[] = {
+    { 5.0f, COLOR_NIGHT},      // 5:00 起由紫色渐变……
+    { 7.0f, COLOR_MORNING},    // ……到 7:00 变成绿色
+    {11.0f, COLOR_MORNING},
+    {13.0f, COLOR_AFTERNOON},  // 11:00–13:00 绿色渐变到蓝色
+    {17.0f, COLOR_AFTERNOON},
+    {19.0f, COLOR_NIGHT},      // 17:00–19:00 蓝色渐变到紫色，之后一直是紫色到第二天 5:00
+};
+
+// 时间早于 2023-11 说明还没校准过（上电后从 1970 年开始计时）
+static bool time_is_valid(time_t now) {
+    return now >= (time_t)1700000000;
+}
+
+void time_sync_get_color(uint8_t* r, uint8_t* g, uint8_t* b) {
+    const color_key_t night = {0.0f, COLOR_NIGHT};
+    *r = night.r; *g = night.g; *b = night.b;
+
     time_t now = time(nullptr);
-    if (now <= 0) {
-        // 如果时间还没同步，就按午夜处理（蓝色最小）
-        return 0;
-    }
+    if (!time_is_valid(now)) return;
 
     struct tm info;
     localtime_r(&now, &info);
+    float h = (float)info.tm_hour + (float)info.tm_min / 60.0f + (float)info.tm_sec / 3600.0f;
 
-    // 使用带有分钟的“浮点小时”，让蓝色强度随时间连续变化
-    float hour_f = (float)info.tm_hour + (float)info.tm_min / 60.0f + (float)info.tm_sec / 3600.0f;  // [0,24)
-    if (hour_f < 0.0f || hour_f >= 24.0f) {
-        return 0;
+    const int n = (int)(sizeof(s_color_keys) / sizeof(s_color_keys[0]));
+    if (h < s_color_keys[0].hour) h += 24.0f;  // 第一个关键点之前，算到前一天的最后一段
+    for (int i = 0; i < n; i++) {
+        const color_key_t* a = &s_color_keys[i];
+        const color_key_t* z = &s_color_keys[(i + 1) % n];
+        float h0 = a->hour;
+        float h1 = z->hour + ((i + 1 == n) ? 24.0f : 0.0f);
+        if (h < h0 || h >= h1) continue;
+        float t = (h1 > h0) ? (h - h0) / (h1 - h0) : 0.0f;
+        *r = (uint8_t)lrintf((float)a->r + ((float)z->r - (float)a->r) * t);
+        *g = (uint8_t)lrintf((float)a->g + ((float)z->g - (float)a->g) * t);
+        *b = (uint8_t)lrintf((float)a->b + ((float)z->b - (float)a->b) * t);
+        return;
     }
-
-    float t;
-    if (hour_f < 12.0f) {
-        // 0:00 -> 12:00  从 0 增到 1
-        t = hour_f / 12.0f;
-    } else {
-        // 12:00 -> 24:00 从 1 降到 0
-        t = (24.0f - hour_f) / 12.0f;
-    }
-
-    if (t < 0.0f) t = 0.0f;
-    if (t > 1.0f) t = 1.0f;
-
-    int blue = (int)lrintf(255.0f * t);
-    if (blue < 0) blue = 0;
-    if (blue > 255) blue = 255;
-
-    return (uint8_t)blue;
 }
 
 float time_sync_get_tide_level(void) {

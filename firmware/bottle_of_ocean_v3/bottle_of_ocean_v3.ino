@@ -12,7 +12,7 @@
  *  - IMU 换成 QMI8658A（gravity.cpp / qmi8658.cpp）
  *  - 灯板电源 GPIO4 改为高有效（rgb_power_on / rgb_power_off）
  *  - 新增电池电压采样：低电量调暗，过低时关灯睡眠（battery.cpp）
- *  - 上板测试后：无操作睡眠时间 15 s → 30 s；可选每秒打印电池读数（BATTERY_DEBUG_LOG）
+ *  - 上板测试后：无操作睡眠时间测试时一度改为 30 s，之后改回 15 s；可选每秒打印电池读数（BATTERY_DEBUG_LOG）
  */
 
 #include "panel_config.h"
@@ -25,39 +25,56 @@
 #include "sleep_manager.h"
 #include "time_sync.h"
 #include "wifi_provisioning.h"
+#include "board_info.h"
 
 // 水流体仿真模式
 static sim_mode_t g_boot_mode = SIM_MODE_WATER;
 
 // 睡眠管理配置
 #define SLEEP_KEY_PIN PIN_TOUCH
-#define SLEEP_IDLE_TIMEOUT_MS 30000  // 30秒
+#define SLEEP_IDLE_TIMEOUT_MS 15000  // 15秒
 
 
-// ---------------- 配网连击触发（唤醒状态下 3 秒内按下 6 次）----------------
-#define PROV_TAP_WINDOW_MS 3000
+// ---------------- 连击 ----------------
+// 两下之间不超过 TAP_GAP_MS 算同一串连击；停手超过这个时间，这一串结束，按次数决定做什么：
+//   6–8 下：进入配网（配网中：6 下及以上退出配网）
+//   9 下及以上：显示板子信息
+// 因为要等这一串结束才能区分 6 下和 9 下，所以停手约 0.8 秒后才会响应。
+#define TAP_GAP_MS 800
 #define PROV_TAP_COUNT 6
-static volatile uint32_t g_tap_first_ms = 0;
-static volatile uint8_t g_tap_count = 0;
-static volatile bool g_request_provisioning = false;  // 配网中再次 6 连击 = 请求退出
-static bool g_prov_key_pressed = false;               // 配网期间的按键电平（用于检测按下沿）
+#define INFO_TAP_COUNT 9
+static uint32_t g_tap_last_ms = 0;
+static uint8_t g_tap_count = 0;
+static bool g_key_pressed = false;  // 睡眠管理暂停时（配网、板子信息）自己检测按下沿用
 
 static void on_key_press_edge(void) {
   // 注意：该回调在 loop() 上下文中被调用（sleep_manager_update 内部），必须足够快
   uint32_t now = millis();
+  if (g_tap_count == 0 || (now - g_tap_last_ms) > TAP_GAP_MS) g_tap_count = 0;
+  if (g_tap_count < 255) g_tap_count++;
+  g_tap_last_ms = now;
+}
 
-  if (g_tap_count == 0 || g_tap_first_ms == 0 || (now - g_tap_first_ms) > PROV_TAP_WINDOW_MS) {
-    g_tap_first_ms = now;
-    g_tap_count = 1;
-  } else {
-    g_tap_count = g_tap_count + 1;
-  }
+// 一串连击结束时返回次数并清零；还在连击中或没有连击时返回 0
+static uint8_t take_tap_burst(void) {
+  if (g_tap_count == 0 || (millis() - g_tap_last_ms) <= TAP_GAP_MS) return 0;
+  uint8_t n = g_tap_count;
+  g_tap_count = 0;
+  return n;
+}
 
-  if (g_tap_count >= PROV_TAP_COUNT && (now - g_tap_first_ms) <= PROV_TAP_WINDOW_MS) {
-    g_request_provisioning = true;
-    g_tap_count = 0;
-    g_tap_first_ms = 0;
-  }
+// 睡眠管理暂停期间用：自己读触摸电平，返回这次是否是按下沿
+static bool poll_key_press(void) {
+  bool pressed = (digitalRead(SLEEP_KEY_PIN) == LOW);
+  bool edge = pressed && !g_key_pressed;
+  g_key_pressed = pressed;
+  return edge;
+}
+
+// 切换模式时调用：清掉连击计数，并把当前电平记成"已知"，免得还按着的那一下被算成新的按下
+static void reset_taps(void) {
+  g_tap_count = 0;
+  g_key_pressed = (digitalRead(SLEEP_KEY_PIN) == LOW);
 }
 
 void setup() {
@@ -165,19 +182,29 @@ void loop() {
 
   // 配网模式下：停止休眠管理（避免误入深睡），专注处理 captive portal
   if (wifi_provisioning_is_active()) {
-    // 睡眠管理暂停期间，自己检测触摸按下沿，再按 6 下退出配网
-    bool pressed = (digitalRead(SLEEP_KEY_PIN) == LOW);
-    if (pressed && !g_prov_key_pressed) on_key_press_edge();
-    g_prov_key_pressed = pressed;
-    if (g_request_provisioning) {
-      g_request_provisioning = false;
+    // 睡眠管理暂停期间，自己检测触摸按下沿，再按 6 下（或更多）退出配网
+    if (poll_key_press()) on_key_press_edge();
+    if (take_tap_burst() >= PROV_TAP_COUNT) {
       Serial.println("[prov] 6-tap detected: exit provisioning");
       wifi_provisioning_stop();
     } else {
       wifi_provisioning_update();  // 内部处理 1 分钟超时
     }
     if (!wifi_provisioning_is_active()) {
-      // 回到液体画面：无操作睡眠从现在重新计 30 秒
+      // 回到液体画面：无操作睡眠从现在重新计时
+      reset_taps();
+      sleep_manager_reset_timer();
+    }
+    delay(5);
+    return;
+  }
+
+  // 板子信息画面：摸一下提前退出，否则播完自动回到水的画面
+  if (board_info_is_active()) {
+    if (poll_key_press()) board_info_stop();
+    else board_info_update();
+    if (!board_info_is_active()) {
+      reset_taps();
       sleep_manager_reset_timer();
     }
     delay(5);
@@ -187,13 +214,14 @@ void loop() {
   // 更新睡眠管理器（检测按键、超时、处理亮度渐变等）
   sleep_manager_update();
 
-  if (g_request_provisioning) {
-    g_request_provisioning = false;
-    Serial.println("[prov] 6-tap detected: enter provisioning");
-    // 进入时第 6 下多半还按着，记成"已按下"，免得松手前被算作退出的第 1 下
-    g_prov_key_pressed = (digitalRead(SLEEP_KEY_PIN) == LOW);
-    g_tap_count = 0;
-    g_tap_first_ms = 0;
+  uint8_t taps = take_tap_burst();
+  if (taps >= INFO_TAP_COUNT) {
+    Serial.printf("[info] %u-tap detected\n", taps);
+    reset_taps();
+    board_info_start();
+  } else if (taps >= PROV_TAP_COUNT) {
+    Serial.printf("[prov] %u-tap detected: enter provisioning\n", taps);
+    reset_taps();
     wifi_provisioning_start();
   }
   

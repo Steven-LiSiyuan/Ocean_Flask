@@ -23,7 +23,7 @@ typedef void (*sleep_manager_key_cb_t)(void);
 
 // 初始化睡眠管理器
 // key_pin: 按键引脚（GPIO2）
-// idle_timeout_ms: 无操作超时时间（毫秒），默认30000（实际值由 bottle_of_ocean_v3.ino 的 SLEEP_IDLE_TIMEOUT_MS 传入）
+// idle_timeout_ms: 无操作超时时间（毫秒），默认15000（实际值由 bottle_of_ocean_v3.ino 的 SLEEP_IDLE_TIMEOUT_MS 传入）
 int sleep_manager_init(uint8_t key_pin, uint32_t idle_timeout_ms);
 
 // 启动睡眠管理器（需要在主循环中定期调用）
