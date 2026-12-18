@@ -1,11 +1,10 @@
 /**
  * @file    board_info.cpp
- * @brief   板子信息画面（12 连击触发）
+ * @brief   板子信息画面（9 连击触发）
  * @license GPL-3.0（Ocean Flask 新增文件，随本固件按 GPL-3.0 发布）
  *
- * 内容取自 v4 顶层丝印：一个爱心和两只猫脸的小图案，以及两行字
- * "Ocean_Flask_v4" / "For Lanstine"。灯板只有 8 颗宽，两行字并排放不下，
- * 所以先静态显示图案，再沿长边依次滚动两行字，循环 INFO_CYCLES 遍后回到水的画面。
+ * 内容取自 v4 顶层丝印上的两行字 "Ocean_Flask_v4" / "For Lanstine"。灯板只有 8 颗宽，
+ * 两行字并排放不下，所以沿长边依次滚动，循环 INFO_CYCLES 遍后回到水的画面。
  *
  * 画布按"横过来看"定义：长 32（u，阅读方向）× 高 8（v，0 = 字的顶部）。
  */
@@ -24,7 +23,6 @@
 #define INFO_MIRROR 0
 
 #define INFO_CYCLES       2      // 播放几遍后自动回到水的画面
-#define PICTURE_MS        2500   // 图案停留时间
 #define SCROLL_STEP_MS    50     // 每滚动 1 格的时间（20 格/秒）
 #define TEXT_GAP_MS       300    // 两行字之间的空档
 
@@ -36,19 +34,6 @@ static const char* kLine2 = "For Lanstine";
 
 // 颜色：丝印是黄色；亮度和水的画面差不多（灯珠离眼睛很近，不用太亮）
 static const uint8_t TEXT_R = 45, TEXT_G = 30, TEXT_B = 0;
-static const uint8_t HEART_R = 50, HEART_G = 0, HEART_B = 12;
-
-// 图案：32 × 8，'#' = 黄色，'@' = 粉色（爱心），其余不亮。按丝印手绘的简化版，可以直接改这里
-static const char* const kPicture[CANVAS_H] = {
-    "............#.....#.............",
-    "..@@.@@....#.#...#.#....#...#...",
-    ".@..@..@...#..###..#...#.###.#..",
-    ".@.....@...#.......#...#.....#..",
-    "..@...@....#.#...#.#...#.#.#.#..",
-    "...@.@.....#..#.#..#...#..#..#..",
-    "....@.......#.....#.....#...#...",
-    ".............#####.......###....",
-};
 
 // 5×7 字模（列优先，bit0 = 最上面一行），只收录用到的字符
 struct Glyph { char c; uint8_t col[5]; };
@@ -99,16 +84,6 @@ static void set_px(int u, int v, uint8_t r, uint8_t g, uint8_t b) {
     rgb_set_fast((uint32_t)panel_led_index(x, y), r, g, b);
 }
 
-static void draw_picture(void) {
-    for (int v = 0; v < CANVAS_H; v++) {
-        for (int u = 0; u < CANVAS_W && kPicture[v][u]; u++) {
-            char c = kPicture[v][u];
-            if (c == '#') set_px(u, v, TEXT_R, TEXT_G, TEXT_B);
-            else if (c == '@') set_px(u, v, HEART_R, HEART_G, HEART_B);
-        }
-    }
-}
-
 static int text_width(const char* s) {
     return (int)strlen(s) * 6 - 1;  // 每个字 5 列 + 1 列间隔
 }
@@ -133,7 +108,7 @@ static uint32_t scroll_ms(const char* s) {
 }
 
 static uint32_t cycle_ms(void) {
-    return PICTURE_MS + scroll_ms(kLine1) + TEXT_GAP_MS + scroll_ms(kLine2) + TEXT_GAP_MS;
+    return scroll_ms(kLine1) + TEXT_GAP_MS + scroll_ms(kLine2) + TEXT_GAP_MS;
 }
 
 void board_info_start(void) {
@@ -175,9 +150,7 @@ bool board_info_update(void) {
     int32_t frame;
     const char* line = nullptr;
     int shift = 0;
-    if (t < PICTURE_MS) {
-        frame = 0;
-    } else if ((t -= PICTURE_MS) < scroll_ms(kLine1)) {
+    if (t < scroll_ms(kLine1)) {
         line = kLine1;
         shift = (int)(t / SCROLL_STEP_MS);
         frame = 1000 + shift;
@@ -195,8 +168,7 @@ bool board_info_update(void) {
     s_last_frame = frame;
 
     rgb_clear();
-    if (frame % 10000 == 0) draw_picture();
-    else if (line) draw_text(line, shift);
+    if (line) draw_text(line, shift);
     rgb_show();
     return true;
 }

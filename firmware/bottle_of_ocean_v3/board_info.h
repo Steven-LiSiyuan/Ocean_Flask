@@ -1,6 +1,6 @@
 /**
  * @file    board_info.h
- * @brief   板子信息画面：12 连击后显示丝印上的小图案和 "Ocean_Flask_v4" / "For Lanstine"
+ * @brief   板子信息画面：9 连击后滚动显示丝印上的 "Ocean_Flask_v4" / "For Lanstine"
  * @license GPL-3.0（Ocean Flask 新增文件，随本固件按 GPL-3.0 发布）
  */
 #pragma once

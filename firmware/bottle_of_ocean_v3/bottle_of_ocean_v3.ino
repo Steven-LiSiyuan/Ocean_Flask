@@ -37,12 +37,12 @@ static sim_mode_t g_boot_mode = SIM_MODE_WATER;
 
 // ---------------- 连击 ----------------
 // 两下之间不超过 TAP_GAP_MS 算同一串连击；停手超过这个时间，这一串结束，按次数决定做什么：
-//   6–11 下：进入配网（配网中：退出配网）
-//   12 下及以上：显示板子信息
-// 因为要等这一串结束才能区分 6 下和 12 下，所以停手约 0.8 秒后才会响应。
+//   6–8 下：进入配网（配网中：6 下及以上退出配网）
+//   9 下及以上：显示板子信息
+// 因为要等这一串结束才能区分 6 下和 9 下，所以停手约 0.8 秒后才会响应。
 #define TAP_GAP_MS 800
 #define PROV_TAP_COUNT 6
-#define INFO_TAP_COUNT 12
+#define INFO_TAP_COUNT 9
 static uint32_t g_tap_last_ms = 0;
 static uint8_t g_tap_count = 0;
 static bool g_key_pressed = false;  // 睡眠管理暂停时（配网、板子信息）自己检测按下沿用
