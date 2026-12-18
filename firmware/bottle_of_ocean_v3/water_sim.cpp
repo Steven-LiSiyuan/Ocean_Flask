@@ -30,9 +30,6 @@
 #define LED_VAL_MAX_F ((float)PANEL_LED_VALUE_MAX)
 #define LED_LEVELS (LED_VAL_MAX_I + 1)
 
-#define PAL_N 6
-#define PALETTE_COUNT 3
-
 // ------------------ 潮汐控制相关常量（你可以修改这两个值）------------------
 // 最高潮时对应的水量倍率（相对于创建 FlipFluid 时的“基础水量”）：
 // 1.0 表示“基础水量”，>1.0 表示比现在更多的水（上限受内部 max_particles 限制）
@@ -46,81 +43,28 @@ typedef struct {
     uint8_t r, g, b;
 } rgb8_t;
 
-static rgb8_t s_pal_lut[PALETTE_COUNT][LED_LEVELS];
-static uint8_t s_lut_ready[PALETTE_COUNT];
-static uint8_t s_palette_idx = 0;//可在此选择不同调色板（0~2）
+// 当前水色对应的亮度查找表：lv = 0..LED_VAL_MAX_I，最大通道等于 lv，色调由 time_sync_get_color() 决定
+static rgb8_t s_lut[LED_LEVELS];
+static rgb8_t s_lut_base = {0, 0, 0};
 
 static TaskHandle_t s_task = NULL;
 static volatile bool s_running = false;
 
-static const rgb8_t PALETTES[PALETTE_COUNT][PAL_N] = {
-    {
-        {0, 0, 0},//实际灯珠颜色顺序：GRB。在此调整B的数值会影响蓝色随时间变化的强度
-        {255, 0, 100},
-        {255, 0, 100},
-        {255, 0, 100},
-        {255, 0, 100},
-        {255, 0, 100},  
-    },
-    {
-        {0, 0, 0},
-        {100, 0, 255},
-        {100, 0, 255},
-        {100, 0, 255},
-        {100, 0, 255},
-        {100, 0, 255},  
-    },
-    {
-        {0, 0, 0},
-        {20, 255, 30},
-        {15, 255, 20},
-        {10, 255, 10},
-        {5, 255, 5},
-        {0, 255, 0},
-    },
-};
-
-static inline rgb8_t lerp_rgb(rgb8_t a, rgb8_t b, float t) {
-    if (t < 0.0f) t = 0.0f;
-    if (t > 1.0f) t = 1.0f;
-
-    rgb8_t o;
-    o.r = (uint8_t)lrintf((float)a.r + ((float)b.r - (float)a.r) * t);
-    o.g = (uint8_t)lrintf((float)a.g + ((float)b.g - (float)a.g) * t);
-    o.b = (uint8_t)lrintf((float)a.b + ((float)b.b - (float)a.b) * t);
-    return o;
-}
-
-static void build_palette_lut(uint8_t pal_idx) {
-    const rgb8_t* pal = PALETTES[pal_idx];
-
+static void build_lut(rgb8_t base) {
+    uint8_t m = base.r;
+    if (base.g > m) m = base.g;
+    if (base.b > m) m = base.b;
     for (int lv = 0; lv < LED_LEVELS; lv++) {
-        float t = (LED_VAL_MAX_F > 0.0f) ? ((float)lv / LED_VAL_MAX_F) : 0.0f;
-        float p = t * (float)(PAL_N - 1);
-        int i0 = (int)p;
-        int i1 = (i0 + 1 < PAL_N) ? (i0 + 1) : i0;
-        float ft = p - (float)i0;
-
-        rgb8_t c = lerp_rgb(pal[i0], pal[i1], ft);
-        uint8_t m = c.r;
-        if (c.g > m) m = c.g;
-        if (c.b > m) m = c.b;
-
-        if (m > 0) {
+        rgb8_t c = {0, 0, 0};
+        if (m > 0 && lv > 0) {
             float k = (float)lv / (float)m;
-            c.r = (uint8_t)lrintf((float)c.r * k);
-            c.g = (uint8_t)lrintf((float)c.g * k);
-            c.b = (uint8_t)lrintf((float)c.b * k);
-        } else {
-            c.r = 0;
-            c.g = 0;
-            c.b = 0;
+            c.r = (uint8_t)lrintf((float)base.r * k);
+            c.g = (uint8_t)lrintf((float)base.g * k);
+            c.b = (uint8_t)lrintf((float)base.b * k);
         }
-
-        s_pal_lut[pal_idx][lv] = c;
+        s_lut[lv] = c;
     }
-
-    s_lut_ready[pal_idx] = 1;
+    s_lut_base = base;
 }
 
 static inline float grid_get(const float* grid, int x, int y) {
@@ -136,8 +80,10 @@ static void sim_task(void* arg) {
 
     rgb_init();
 
-    for (int i = 0; i < PALETTE_COUNT; i++) {
-        build_palette_lut((uint8_t)i);
+    {
+        rgb8_t base;
+        time_sync_get_color(&base.r, &base.g, &base.b);
+        build_lut(base);
     }
 
     const TickType_t frame_ticks = pdMS_TO_TICKS(1000 / SIM_FPS);
@@ -167,8 +113,12 @@ static void sim_task(void* arg) {
             flip_step(f, dt, gx, gy);
             flip_get_led_grid(f, grid, W, H);
 
-            // 根据当前本地时间计算蓝色强度（0~255）
-            uint8_t blue_by_time = time_sync_get_blue();
+            // 根据当前本地时间取水色；颜色变了才重建查找表（渐变很慢，大部分帧不用重建）
+            rgb8_t base;
+            time_sync_get_color(&base.r, &base.g, &base.b);
+            if (base.r != s_lut_base.r || base.g != s_lut_base.g || base.b != s_lut_base.b) {
+                build_lut(base);
+            }
 
             for (int y = 0; y < H; y++) {
                 for (int x = 0; x < W; x++) {
@@ -181,13 +131,7 @@ static void sim_task(void* arg) {
                     if (lv < 0) lv = 0;
                     if (lv >= LED_LEVELS) lv = LED_LEVELS - 1;
 
-                    rgb8_t c = s_pal_lut[s_palette_idx][lv];
-
-                    // 只有“有水”的像素才叠加时间蓝色，并且按时间对原本的蓝色分量做比例缩放，
-                    // 这样原来的亮度/渐变（由 lv 决定）仍然保留，只是整体蓝色强度随时间变化。
-                    if (lv > 0 && blue_by_time > 0) {
-                        c.b = (uint8_t)(((uint16_t)c.b * (uint16_t)blue_by_time) / 255u);
-                    }
+                    rgb8_t c = s_lut[lv];
 
                     // 将模拟坐标 (x, y) 在输出到面板时旋转 180°，
                     // 这样不改变内部物理模拟，只是把整幅画面倒转显示。
