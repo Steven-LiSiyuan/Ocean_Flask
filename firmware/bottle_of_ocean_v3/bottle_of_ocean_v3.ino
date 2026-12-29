@@ -12,6 +12,7 @@
  *  - IMU 换成 QMI8658A（gravity.cpp / qmi8658.cpp）
  *  - 灯板电源 GPIO4 改为高有效（rgb_power_on / rgb_power_off）
  *  - 新增电池电压采样：低电量调暗，过低时关灯睡眠（battery.cpp）
+ *  - 触摸手势：连点 6 下配网，长按 3 秒电量，长按 7 秒板子信息；常态亮度见 board_v3.h 的 LED_BRIGHTNESS_PERCENT
  *  - 上板测试后：无操作睡眠时间测试时一度改为 30 s，之后改回 15 s；可选每秒打印电池读数（BATTERY_DEBUG_LOG）
  */
 
@@ -26,6 +27,7 @@
 #include "time_sync.h"
 #include "wifi_provisioning.h"
 #include "board_info.h"
+#include "battery_view.h"
 
 // 水流体仿真模式
 static sim_mode_t g_boot_mode = SIM_MODE_WATER;
@@ -35,46 +37,72 @@ static sim_mode_t g_boot_mode = SIM_MODE_WATER;
 #define SLEEP_IDLE_TIMEOUT_MS 15000  // 15秒
 
 
-// ---------------- 连击 ----------------
-// 两下之间不超过 TAP_GAP_MS 算同一串连击；停手超过这个时间，这一串结束，按次数决定做什么：
-//   6–8 下：进入配网（配网中：6 下及以上退出配网）
-//   9 下及以上：显示板子信息
-// 因为要等这一串结束才能区分 6 下和 9 下，所以停手约 0.8 秒后才会响应。
-#define TAP_GAP_MS 800
-#define PROV_TAP_COUNT 6
-#define INFO_TAP_COUNT 9
-static uint32_t g_tap_last_ms = 0;
-static uint8_t g_tap_count = 0;
-static bool g_key_pressed = false;  // 睡眠管理暂停时（配网、板子信息）自己检测按下沿用
+// ---------------- 触摸手势 ----------------
+// 点击：按下不到 TAP_MAX_MS 就松手。相邻两下的按下间隔不超过 TAP_GAP_MS 算连续，
+//       连续点满 6 下（第 6 下松手时）进入配网；配网中再连续点 6 下退出。
+// 长按：按住满 3 秒显示电量，一直按着就一直显示，松手约 3 秒后回到水的画面；
+//       继续按住到 7 秒，直接切换成板子信息。长按不算点击。
+// 电量 / 板子信息显示中，再按一下 = 提前回到水的画面。
+#define TAP_MAX_MS      600
+#define TAP_GAP_MS      800
+#define PROV_TAP_COUNT  6
+#define HOLD_BATT_MS    3000
+#define HOLD_INFO_MS    7000   // TTP223 按住约 10 秒会自己重新校准、放开输出，所以要明显短于 10 秒
 
-static void on_key_press_edge(void) {
-  // 注意：该回调在 loop() 上下文中被调用（sleep_manager_update 内部），必须足够快
+enum {
+  EV_PRESS     = 1 << 0,  // 按下沿
+  EV_TAPS      = 1 << 1,  // 连续点满 PROV_TAP_COUNT 下
+  EV_HOLD_BATT = 1 << 2,  // 这次按下已经按住 HOLD_BATT_MS
+  EV_HOLD_INFO = 1 << 3,  // 这次按下已经按住 HOLD_INFO_MS
+};
+
+static bool     g_key_down = false;
+static uint32_t g_press_ms = 0;     // 这次按下的时间
+static uint8_t  g_hold_stage = 0;   // 这次按下已触发到哪一级长按：0 无，1 电量，2 板子信息
+static bool     g_press_used = false; // 这次按下已经用来关画面了，松手时不再算一下点击
+static uint32_t g_tap_last_ms = 0;  // 上一下点击的按下时间
+static uint8_t  g_tap_count = 0;
+
+// 每次 loop() 调用一次：自己读触摸电平（不依赖睡眠管理，各个画面里都能用），
+// 返回这次检测到的事件（EV_* 的组合）
+static uint8_t input_poll(void) {
+  uint8_t ev = 0;
   uint32_t now = millis();
-  if (g_tap_count == 0 || (now - g_tap_last_ms) > TAP_GAP_MS) g_tap_count = 0;
-  if (g_tap_count < 255) g_tap_count++;
-  g_tap_last_ms = now;
+  bool down = (digitalRead(SLEEP_KEY_PIN) == LOW);
+  if (down && !g_key_down) {          // 按下
+    g_press_ms = now;
+    g_hold_stage = 0;
+    g_press_used = false;
+    ev |= EV_PRESS;
+  } else if (!down && g_key_down) {   // 松手：短按算一下点击，长按打断连击
+    if (now - g_press_ms >= TAP_MAX_MS) {
+      Serial.printf("[key] released after %lu ms\n", (unsigned long)(now - g_press_ms));
+    }
+    if (g_press_used) {
+      g_press_used = false;
+    } else if (now - g_press_ms < TAP_MAX_MS) {
+      if (g_tap_count == 0 || (g_press_ms - g_tap_last_ms) > TAP_GAP_MS) g_tap_count = 0;
+      g_tap_count++;
+      g_tap_last_ms = g_press_ms;
+      if (g_tap_count >= PROV_TAP_COUNT) {
+        g_tap_count = 0;
+        ev |= EV_TAPS;
+      }
+    } else {
+      g_tap_count = 0;
+    }
+  } else if (down) {                  // 一直按着
+    uint32_t held = now - g_press_ms;
+    if (g_hold_stage < 1 && held >= HOLD_BATT_MS) { g_hold_stage = 1; ev |= EV_HOLD_BATT; }
+    if (g_hold_stage < 2 && held >= HOLD_INFO_MS) { g_hold_stage = 2; ev |= EV_HOLD_INFO; }
+  }
+  g_key_down = down;
+  return ev;
 }
 
-// 一串连击结束时返回次数并清零；还在连击中或没有连击时返回 0
-static uint8_t take_tap_burst(void) {
-  if (g_tap_count == 0 || (millis() - g_tap_last_ms) <= TAP_GAP_MS) return 0;
-  uint8_t n = g_tap_count;
-  g_tap_count = 0;
-  return n;
-}
-
-// 睡眠管理暂停期间用：自己读触摸电平，返回这次是否是按下沿
-static bool poll_key_press(void) {
-  bool pressed = (digitalRead(SLEEP_KEY_PIN) == LOW);
-  bool edge = pressed && !g_key_pressed;
-  g_key_pressed = pressed;
-  return edge;
-}
-
-// 切换模式时调用：清掉连击计数，并把当前电平记成"已知"，免得还按着的那一下被算成新的按下
+// 切换画面时清掉连击计数（还按着的那一下照常计长按时间）
 static void reset_taps(void) {
   g_tap_count = 0;
-  g_key_pressed = (digitalRead(SLEEP_KEY_PIN) == LOW);
 }
 
 void setup() {
@@ -142,9 +170,6 @@ void setup() {
     return;
   }
 
-  // 注册按键“按下沿”回调，用于 6 连击进入配网模式
-  sleep_manager_set_key_press_callback(on_key_press_edge);
-
   // 启动睡眠管理器（检测是否从深度睡眠唤醒）
   err = sleep_manager_start();
   if (err != 0) {
@@ -179,13 +204,13 @@ static void battery_service(void) {
 
 void loop() {
   battery_service();
+  uint8_t ev = input_poll();
 
   // 配网模式下：停止休眠管理（避免误入深睡），专注处理 captive portal
   if (wifi_provisioning_is_active()) {
-    // 睡眠管理暂停期间，自己检测触摸按下沿，再按 6 下（或更多）退出配网
-    if (poll_key_press()) on_key_press_edge();
-    if (take_tap_burst() >= PROV_TAP_COUNT) {
-      Serial.println("[prov] 6-tap detected: exit provisioning");
+    // 再连续点 6 下退出配网
+    if (ev & EV_TAPS) {
+      Serial.println("[prov] 6 taps: exit provisioning");
       wifi_provisioning_stop();
     } else {
       wifi_provisioning_update();  // 内部处理 1 分钟超时
@@ -199,11 +224,23 @@ void loop() {
     return;
   }
 
-  // 板子信息画面：摸一下提前退出，否则播完自动回到水的画面
-  if (board_info_is_active()) {
-    if (poll_key_press()) board_info_stop();
-    else board_info_update();
-    if (!board_info_is_active()) {
+  // 电量 / 板子信息画面：再按一下提前退出，否则显示完自动回到水的画面
+  if (board_info_is_active() || battery_view_is_active()) {
+    if (battery_view_is_active() && (ev & EV_HOLD_INFO)) {
+      // 从电量画面一直按到 7 秒：直接切到板子信息，中间不回水的画面
+      Serial.println("[info] held 7 s");
+      battery_view_stop(false);
+      board_info_start();
+    } else if (ev & EV_PRESS) {
+      g_press_used = true;  // 这一下只用来关画面，不算进 6 连击
+      if (board_info_is_active()) board_info_stop();
+      else battery_view_stop(true);
+    } else if (board_info_is_active()) {
+      board_info_update();
+    } else {
+      battery_view_update(g_key_down);
+    }
+    if (!board_info_is_active() && !battery_view_is_active()) {
       reset_taps();
       sleep_manager_reset_timer();
     }
@@ -214,15 +251,19 @@ void loop() {
   // 更新睡眠管理器（检测按键、超时、处理亮度渐变等）
   sleep_manager_update();
 
-  uint8_t taps = take_tap_burst();
-  if (taps >= INFO_TAP_COUNT) {
-    Serial.printf("[info] %u-tap detected\n", taps);
-    reset_taps();
-    board_info_start();
-  } else if (taps >= PROV_TAP_COUNT) {
-    Serial.printf("[prov] %u-tap detected: enter provisioning\n", taps);
+  if (ev & EV_TAPS) {
+    Serial.println("[prov] 6 taps: enter provisioning");
     reset_taps();
     wifi_provisioning_start();
+  } else if (ev & EV_HOLD_INFO) {
+    // 正常不会走到这里（按到 7 秒时已经在电量画面），留作保险
+    Serial.println("[info] held 7 s");
+    reset_taps();
+    board_info_start();
+  } else if (ev & EV_HOLD_BATT) {
+    Serial.println("[batt] held 3 s");
+    reset_taps();
+    battery_view_start();
   }
   
   // 短暂延时，避免CPU占用过高

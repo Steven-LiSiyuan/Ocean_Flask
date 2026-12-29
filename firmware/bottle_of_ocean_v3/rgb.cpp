@@ -14,6 +14,7 @@
  *  - 实际亮度 = 渐变亮度 × 电池亮度系数，rgb_get_brightness() 仍返回渐变亮度，
  *    sleep_manager 的渐变逻辑不受影响
  *  - 新增 rgb_power_on()/rgb_power_off() 控制灯板电源（v3 高有效）
+ *  - 所有写入的颜色统一乘常态亮度 LED_BRIGHTNESS_PERCENT（board_v3.h）
  */
 
 #include "rgb.h"
@@ -87,6 +88,22 @@ void rgb_deinit(void) {
   // FastLED库不需要显式清理
 }
 
+// 常态亮度：每个通道乘 LED_BRIGHTNESS_PERCENT（四舍五入）。原来亮着的通道至少保留 1，
+// 这样水面边缘那些很暗的像素不会因为调暗而直接消失。
+static inline uint8_t brightness_scale(uint8_t v) {
+#if LED_BRIGHTNESS_PERCENT >= 100
+  return v;
+#else
+  if (v == 0) return 0;
+  uint16_t s = ((uint16_t)v * LED_BRIGHTNESS_PERCENT + 50) / 100;
+  return s ? (uint8_t)s : 1;
+#endif
+}
+
+static inline CRGB scaled(uint8_t r, uint8_t g, uint8_t b) {
+  return CRGB(brightness_scale(r), brightness_scale(g), brightness_scale(b));
+}
+
 void rgb_set(uint32_t index, uint8_t r, uint8_t g, uint8_t b) {
   if (index >= RGB_LED_COUNT) {
     return;
@@ -106,14 +123,14 @@ void rgb_set(uint32_t index, uint8_t r, uint8_t g, uint8_t b) {
     b = (uint16_t)b * PANEL_LED_VALUE_MAX / m;
   }
 
-  leds[index] = CRGB(r, g, b);
+  leds[index] = scaled(r, g, b);
 }
 
 void rgb_set_fast(uint32_t index, uint8_t r, uint8_t g, uint8_t b) {
   if (index >= RGB_LED_COUNT) {
     return;
   }
-  leds[index] = CRGB(r, g, b);
+  leds[index] = scaled(r, g, b);
 }
 
 void rgb_clear(void) {
@@ -131,7 +148,7 @@ void rgb_set_hsv(uint32_t index, uint16_t hue, uint16_t light) {
   CHSV hsv(hue, 255, light);
   CRGB rgb;
   hsv2rgb_spectrum(hsv, rgb);
-  leds[index] = rgb;
+  leds[index] = scaled(rgb.r, rgb.g, rgb.b);
 }
 
 void rgb_show(void) {
