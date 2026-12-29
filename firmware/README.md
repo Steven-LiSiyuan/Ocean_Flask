@@ -16,7 +16,7 @@ v4 和 v3 在固件用到的电路上完全相同。工程目录、`board_v3.h` 
 
 **触摸、睡眠和手势**（`sleep_manager.cpp`、`bottle_of_ocean_v3.ino`）
 - TTP223 输出接 GPIO2。15 秒没有触摸就渐暗，关掉灯板电源（GPIO4 → Q3 → Q4），进入深度睡眠；GPIO2 低电平（ext0）唤醒。
-- 手势在 `input_poll()` 里统一识别：按下不到 0.6 秒算一下点击，相邻两下间隔不超过 0.8 秒算连续，连点 6 下进配网；按住满 3 秒显示电量，继续按到 10 秒切到板子信息。长按不算点击。
+- 手势在 `input_poll()` 里统一识别：按下不到 0.6 秒算一下点击，相邻两下间隔不超过 0.8 秒算连续，连点 6 下进配网；按住满 3 秒显示电量，继续按到 7 秒切到板子信息。长按不算点击。
 
 **Wi-Fi 配网和校时**（`wifi_provisioning.cpp`、`wifi_credentials.cpp`、`time_sync.cpp`）
 - 配网时开热点 `BottleOfOcean-Setup`，用 DNS 劫持弹出配网页面。填写的 Wi-Fi 先试连，成功后存进 NVS。再按 6 下，或 1 分钟没有手机连接就退出。

@@ -12,7 +12,7 @@
  *  - IMU 换成 QMI8658A（gravity.cpp / qmi8658.cpp）
  *  - 灯板电源 GPIO4 改为高有效（rgb_power_on / rgb_power_off）
  *  - 新增电池电压采样：低电量调暗，过低时关灯睡眠（battery.cpp）
- *  - 触摸手势：连点 6 下配网，长按 3 秒电量，长按 10 秒板子信息；常态亮度见 board_v3.h 的 LED_BRIGHTNESS_PERCENT
+ *  - 触摸手势：连点 6 下配网，长按 3 秒电量，长按 7 秒板子信息；常态亮度见 board_v3.h 的 LED_BRIGHTNESS_PERCENT
  *  - 上板测试后：无操作睡眠时间测试时一度改为 30 s，之后改回 15 s；可选每秒打印电池读数（BATTERY_DEBUG_LOG）
  */
 
@@ -41,13 +41,13 @@ static sim_mode_t g_boot_mode = SIM_MODE_WATER;
 // 点击：按下不到 TAP_MAX_MS 就松手。相邻两下的按下间隔不超过 TAP_GAP_MS 算连续，
 //       连续点满 6 下（第 6 下松手时）进入配网；配网中再连续点 6 下退出。
 // 长按：按住满 3 秒显示电量，一直按着就一直显示，松手约 3 秒后回到水的画面；
-//       继续按住到 10 秒，直接切换成板子信息。长按不算点击。
+//       继续按住到 7 秒，直接切换成板子信息。长按不算点击。
 // 电量 / 板子信息显示中，再按一下 = 提前回到水的画面。
 #define TAP_MAX_MS      600
 #define TAP_GAP_MS      800
 #define PROV_TAP_COUNT  6
 #define HOLD_BATT_MS    3000
-#define HOLD_INFO_MS    10000
+#define HOLD_INFO_MS    7000   // TTP223 按住约 10 秒会自己重新校准、放开输出，所以要明显短于 10 秒
 
 enum {
   EV_PRESS     = 1 << 0,  // 按下沿
@@ -75,6 +75,9 @@ static uint8_t input_poll(void) {
     g_press_used = false;
     ev |= EV_PRESS;
   } else if (!down && g_key_down) {   // 松手：短按算一下点击，长按打断连击
+    if (now - g_press_ms >= TAP_MAX_MS) {
+      Serial.printf("[key] released after %lu ms\n", (unsigned long)(now - g_press_ms));
+    }
     if (g_press_used) {
       g_press_used = false;
     } else if (now - g_press_ms < TAP_MAX_MS) {
@@ -224,8 +227,8 @@ void loop() {
   // 电量 / 板子信息画面：再按一下提前退出，否则显示完自动回到水的画面
   if (board_info_is_active() || battery_view_is_active()) {
     if (battery_view_is_active() && (ev & EV_HOLD_INFO)) {
-      // 从电量画面一直按到 10 秒：直接切到板子信息，中间不回水的画面
-      Serial.println("[info] held 10 s");
+      // 从电量画面一直按到 7 秒：直接切到板子信息，中间不回水的画面
+      Serial.println("[info] held 7 s");
       battery_view_stop(false);
       board_info_start();
     } else if (ev & EV_PRESS) {
@@ -253,8 +256,8 @@ void loop() {
     reset_taps();
     wifi_provisioning_start();
   } else if (ev & EV_HOLD_INFO) {
-    // 正常不会走到这里（按到 10 秒时已经在电量画面），留作保险
-    Serial.println("[info] held 10 s");
+    // 正常不会走到这里（按到 7 秒时已经在电量画面），留作保险
+    Serial.println("[info] held 7 s");
     reset_taps();
     board_info_start();
   } else if (ev & EV_HOLD_BATT) {
