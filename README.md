@@ -18,7 +18,7 @@
 - **潮汐**：按 12 小时一个周期改变水量，涨落速度用"八分算潮"的分段曲线近似。
 - **一天的颜色**：早上薄荷绿、下午天蓝、晚上紫色，交界处渐变。
 - **触摸**：摸一下唤醒；15 秒没碰就渐暗并深度睡眠，灯板彻底断电。
-- **连击**：3 下显示电量，6 下进入 Wi-Fi 配网，9 下滚动显示板子信息。
+- **手势**：连点 6 下进入 Wi-Fi 配网；长按 3 秒显示电量，长按 10 秒滚动显示板子信息。
 - **联网校时**：每次唤醒时用保存的 Wi-Fi 做一次 NTP 校时，睡眠期间时间继续走。
 - **电池保护**：电量低时逐渐调暗，过低时关灯睡眠；USB-C 充电。
 
@@ -50,7 +50,7 @@ Ocean Flask is a "bottle of ocean" in an 18 mm test tube. 256 tiny RGB LEDs show
 
 - **Water:** an accelerometer (QMI8658A) gives the gravity direction, and a particle fluid simulation renders the surface to the 8 × 32 LED panel at 30 fps.
 - **Tide and colour:** the amount of water follows a 12-hour tide curve. The colour is mint green in the morning, sky blue in the afternoon and purple at night. Time comes from NTP over Wi-Fi.
-- **Touch:** a touch wakes it; after 15 s idle it fades out, cuts power to the LEDs and deep-sleeps. 3 taps show the battery level, 6 taps start Wi-Fi setup (an access point with a setup page), and 9 taps scroll the board name.
+- **Touch:** a touch wakes it; after 15 s idle it fades out, cuts power to the LEDs and deep-sleeps. 6 quick taps start Wi-Fi setup (an access point with a setup page); holding for 3 s shows the battery level, and holding for 10 s scrolls the board name.
 - **Power:** a 300 mAh LiPo charged over USB-C (TP5400). The LEDs dim when the battery is low and switch off before it is empty.
 - **Hardware:** ESP32-S3; the main board and LED board are made as one panel, snapped apart and folded back to back.
 

@@ -1,6 +1,6 @@
 /**
  * @file    battery_view.cpp
- * @brief   电量画面（3 连击触发）
+ * @brief   电量画面（长按 3 秒触发）
  * @license GPL-3.0（Ocean Flask 新增文件，随本固件按 GPL-3.0 发布）
  *
  * 横屏画布（canvas.h，32 × 8，和板子信息同一个方向）：
@@ -16,6 +16,7 @@
  *     .#################.          v7
  *
  * 动画：前 0.8 秒电量条从空涨到当前电量，数字同步往上数；之后一道亮光扫过电量条。
+ * 按着触摸时一直显示，松手约 3 秒后回到水的画面。
  * 电量低于 15 % 时电量条改为闪烁。颜色：≥ 50 % 青绿，20–49 % 琥珀，< 20 % 红。
  */
 #include "battery_view.h"
@@ -26,7 +27,7 @@
 #include <math.h>
 #include <stdio.h>
 
-#define SHOW_MS          4000   // 整个画面停留时间
+#define LINGER_MS        3000   // 松手后再显示多久
 #define SWEEP_MS         800    // 电量条涨上来的时间
 #define FRAME_MS         33     // 约 30 帧/秒
 #define SCAN_PERIOD_MS   1400   // 扫光每隔多久一次
@@ -71,6 +72,7 @@ static const Digit kFont[] = {
 
 static bool s_active = false;
 static uint32_t s_start_ms = 0;
+static uint32_t s_last_held_ms = 0;  // 最后一次看到触摸还按着的时间
 static int32_t s_last_frame = -1;
 static uint8_t s_pct = 255;  // 进入画面时的电量（255 = 读不到）
 
@@ -149,14 +151,15 @@ void battery_view_start(void) {
     rgb_show();
     s_active = true;
     s_start_ms = millis();
+    s_last_held_ms = s_start_ms;
     s_last_frame = -1;
 }
 
-void battery_view_stop(void) {
+void battery_view_stop(bool resume_water) {
     if (!s_active) return;
     rgb_clear();
     rgb_show();
-    sim_manager_start(SIM_MODE_WATER);
+    if (resume_water) sim_manager_start(SIM_MODE_WATER);
     s_active = false;
 }
 
@@ -164,14 +167,16 @@ bool battery_view_is_active(void) {
     return s_active;
 }
 
-bool battery_view_update(void) {
+bool battery_view_update(bool key_held) {
     if (!s_active) return false;
 
-    uint32_t t = millis() - s_start_ms;
-    if (t >= SHOW_MS) {
-        battery_view_stop();
+    uint32_t now = millis();
+    if (key_held) s_last_held_ms = now;
+    if (now - s_last_held_ms >= LINGER_MS) {
+        battery_view_stop(true);
         return false;
     }
+    uint32_t t = now - s_start_ms;
     int32_t frame = (int32_t)(t / FRAME_MS);
     if (frame == s_last_frame) return true;
     s_last_frame = frame;

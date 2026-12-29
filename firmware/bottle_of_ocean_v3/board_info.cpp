@@ -1,6 +1,6 @@
 /**
  * @file    board_info.cpp
- * @brief   板子信息画面（9 连击触发）
+ * @brief   板子信息画面（长按 10 秒触发）
  * @license GPL-3.0（Ocean Flask 新增文件，随本固件按 GPL-3.0 发布）
  *
  * 内容取自 v4 顶层丝印上的两行字 "Ocean_Flask_v4" / "For Lanstine"。灯板只有 8 颗宽，
