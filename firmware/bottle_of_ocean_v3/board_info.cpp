@@ -6,33 +6,22 @@
  * 内容取自 v4 顶层丝印上的两行字 "Ocean_Flask_v4" / "For Lanstine"。灯板只有 8 颗宽，
  * 两行字并排放不下，所以沿长边依次滚动，循环 INFO_CYCLES 遍后回到水的画面。
  *
- * 画布按"横过来看"定义：长 32（u，阅读方向）× 高 8（v，0 = 字的顶部）。
+ * 画布和方向见 canvas.h（和电量显示共用）。
  */
 #include "board_info.h"
-#include "panel_config.h"
-#include "rgb.h"
+#include "canvas.h"
 #include "sim_manager.h"
 #include <Arduino.h>
 #include <string.h>
-
-// ---------- 方向（第一次刷完看效果再调）----------
-// 1 = 字从下往上读，字头朝左，和丝印一致（把瓶子逆时针转 90° 看是正的）；
-// 0 = 字从上往下读，字头朝右（把瓶子顺时针转 90° 看是正的）
-#define INFO_READ_BOTTOM_TO_TOP 1
-// 字是镜像的就改成 1
-#define INFO_MIRROR 0
 
 #define INFO_CYCLES       2      // 播放几遍后自动回到水的画面
 #define SCROLL_STEP_MS    50     // 每滚动 1 格的时间（20 格/秒）
 #define TEXT_GAP_MS       300    // 两行字之间的空档
 
-#define CANVAS_W 32
-#define CANVAS_H 8
-
 static const char* kLine1 = "Ocean_Flask_v4";
 static const char* kLine2 = "For Lanstine";
 
-// 颜色：丝印是黄色；亮度和水的画面差不多（灯珠离眼睛很近，不用太亮）
+// 颜色：丝印是黄色（写入时还会乘 board_v3.h 的 LED_BRIGHTNESS_PERCENT）
 static const uint8_t TEXT_R = 45, TEXT_G = 30, TEXT_B = 0;
 
 // 5×7 字模（列优先，bit0 = 最上面一行），只收录用到的字符
@@ -69,21 +58,6 @@ static const uint8_t* glyph(char c) {
     return kFont[0].col;  // 没收录的字符当空格
 }
 
-static void set_px(int u, int v, uint8_t r, uint8_t g, uint8_t b) {
-    if (u < 0 || u >= CANVAS_W || v < 0 || v >= CANVAS_H) return;
-#if INFO_READ_BOTTOM_TO_TOP
-    int x = v;
-    int y = PANEL_HEIGHT - 1 - u;
-#else
-    int x = PANEL_WIDTH - 1 - v;
-    int y = u;
-#endif
-#if INFO_MIRROR
-    x = PANEL_WIDTH - 1 - x;
-#endif
-    rgb_set_fast((uint32_t)panel_led_index(x, y), r, g, b);
-}
-
 static int text_width(const char* s) {
     return (int)strlen(s) * 6 - 1;  // 每个字 5 列 + 1 列间隔
 }
@@ -97,7 +71,7 @@ static void draw_text(const char* s, int shift) {
             int u = u0 + i * 6 + c;
             if (u < 0 || u >= CANVAS_W) continue;
             for (int b = 0; b < 7; b++) {
-                if (g[c] & (1 << b)) set_px(u, b, TEXT_R, TEXT_G, TEXT_B);
+                if (g[c] & (1 << b)) canvas_set(u, b, TEXT_R, TEXT_G, TEXT_B);
             }
         }
     }

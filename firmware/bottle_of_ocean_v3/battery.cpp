@@ -88,3 +88,36 @@ uint8_t battery_get_led_scale(void) {
 bool battery_is_critical(void) {
     return s_low_count >= CRITICAL_COUNT;
 }
+
+// 锂电池电压 → 剩余电量。参考常见单节锂聚合物电池的放电曲线，按灯亮着、约 0.2 A 放电时
+// 电压会低几十 mV 做了下移；0 % 对应关机电压 VBAT_CUTOFF_MV。中间 3.7–3.9 V 一段曲线很平，
+// 电压差几十 mV 就是 10–20 % 的电量，所以只适合看个大概。
+static const struct { uint16_t mv; uint8_t pct; } kSocCurve[] = {
+    {VBAT_CUTOFF_MV, 0},
+    {3550,   5},
+    {3680,  10},
+    {3730,  20},
+    {3760,  30},
+    {3790,  40},
+    {3820,  50},
+    {3870,  60},
+    {3930,  70},
+    {4000,  80},
+    {4080,  90},
+    {4150, 100},
+};
+
+uint8_t battery_get_percent(void) {
+    if (s_vbat_mv <= 0.0f) return 255;
+    const int n = (int)(sizeof(kSocCurve) / sizeof(kSocCurve[0]));
+    float mv = s_vbat_mv;
+    if (mv <= (float)kSocCurve[0].mv) return 0;
+    if (mv >= (float)kSocCurve[n - 1].mv) return 100;
+    for (int i = 1; i < n; i++) {
+        if (mv < (float)kSocCurve[i].mv) {
+            float t = (mv - (float)kSocCurve[i - 1].mv) / (float)(kSocCurve[i].mv - kSocCurve[i - 1].mv);
+            return (uint8_t)(kSocCurve[i - 1].pct + t * (kSocCurve[i].pct - kSocCurve[i - 1].pct) + 0.5f);
+        }
+    }
+    return 100;
+}

@@ -16,14 +16,24 @@ v4 和 v3 在固件用到的电路上完全相同。工程目录、`board_v3.h` 
 
 **触摸、睡眠和连击**（`sleep_manager.cpp`、`bottle_of_ocean_v3.ino`）
 - TTP223 输出接 GPIO2。15 秒没有触摸就渐暗，关掉灯板电源（GPIO4 → Q3 → Q4），进入深度睡眠；GPIO2 低电平（ext0）唤醒。
-- 连击按"一串"计数：两下间隔不超过 0.8 秒算同一串，停手后再判断。6–8 下进配网，9 下及以上显示板子信息。
+- 连击按"一串"计数：两下间隔不超过 0.8 秒算同一串，停手后再判断。3–5 下显示电量，6–8 下进配网，9 下及以上显示板子信息。
 
 **Wi-Fi 配网和校时**（`wifi_provisioning.cpp`、`wifi_credentials.cpp`、`time_sync.cpp`）
 - 配网时开热点 `BottleOfOcean-Setup`，用 DNS 劫持弹出配网页面。填写的 Wi-Fi 先试连，成功后存进 NVS。再按 6 下，或 1 分钟没有手机连接就退出。
 - 每次触摸唤醒后，后台任务用保存的 Wi-Fi 做一次 NTP 校时（UTC+8）。深度睡眠时 RTC 继续计时。ESP32-S3 只支持 2.4 GHz Wi-Fi。
 
+**电量显示**（`battery_view.cpp`、`battery.cpp`）
+- 横屏显示一个电池图标和剩余电量百分比：电量条 0.8 秒内从空涨到当前电量，数字同步往上数，之后一道亮光扫过电量条；约 4 秒后回到水的画面，摸一下提前退出。
+- 颜色随电量变化：≥ 50 % 青绿，20–49 % 琥珀，< 20 % 红，< 15 % 时电量条闪烁。
+- 百分比按电压查表估算（0 % = 关机电压 3.30 V，约 4.15 V 以上为 100 %），读的是灯亮着时的电压，误差约 ±10 %；插着 USB 充电时会偏高。
+
 **板子信息**（`board_info.cpp`）
 - 用 5×7 字模沿灯板长边滚动丝印上的 `Ocean_Flask_v4` 和 `For Lanstine`，播两遍后回到水的画面，摸一下提前退出。
+- 板子信息和电量都用 `canvas.h` 把灯板当成横放的 32 × 8 屏幕，方向在那里统一设置。
+
+**亮度**（`rgb.cpp`）
+- 所有画面写进灯珠前统一乘常态亮度 `LED_BRIGHTNESS_PERCENT`（默认 50 %），原来亮着的通道至少保留 1，水面边缘的暗像素不会消失。
+- 灯珠点亮部分的电流和亮度成正比；但每颗灯珠不亮时也有约 0.35 mA 静态电流（256 颗约 90 mA），只要灯板通电就有，调亮度省不掉这部分。
 
 **电池**（`battery.cpp`）
 - GPIO14 经 100k/100k 分压读 VBAT，每 500 ms 采样一次并做指数滤波。
@@ -58,10 +68,13 @@ pio device monitor -p COM4               # 串口日志，115200
 | --- | --- |
 | 引脚、电流上限、低电量阈值、电池调试打印 | `board_v3.h`（量产前把 `BATTERY_DEBUG_LOG` 设为 0） |
 | 无操作睡眠时间 | `bottle_of_ocean_v3.ino` 的 `SLEEP_IDLE_TIMEOUT_MS` |
-| 连击次数 | `bottle_of_ocean_v3.ino` 的 `PROV_TAP_COUNT`、`INFO_TAP_COUNT` |
+| 常态亮度 | `board_v3.h` 的 `LED_BRIGHTNESS_PERCENT` |
+| 连击次数 | `bottle_of_ocean_v3.ino` 的 `BATT_TAP_COUNT`、`PROV_TAP_COUNT`、`INFO_TAP_COUNT` |
 | 水的颜色和时段 | `time_sync.cpp` 的 `s_color_keys[]` |
 | 潮汐水量范围 | `water_sim.cpp` 的 `TIDE_MIN/MAX_FILL_RATIO` |
-| 板子信息的文字、方向 | `board_info.cpp` 开头 |
+| 板子信息的文字 | `board_info.cpp` 开头 |
+| 电量百分比的估算曲线 | `battery.cpp` 的 `kSocCurve[]` |
+| 横屏画面（板子信息、电量）的方向 | `canvas.h` |
 
 ## 测试
 

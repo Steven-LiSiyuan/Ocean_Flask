@@ -17,5 +17,8 @@ uint16_t battery_get_mv(void);
 uint16_t battery_get_adc_mv(void);
 // 根据电压给出的灯板亮度系数（0~255，255 = 不限制）
 uint8_t battery_get_led_scale(void);
+// 按电压估算的剩余电量（0~100 %，0 = 快到关机电压），尚无有效采样时返回 255。
+// 只是估算：读数是灯亮着（带载）时的电压，误差约 ±10 %；插着 USB 充电时会显示偏高
+uint8_t battery_get_percent(void);
 // 运行中：电压持续低于 VBAT_CUTOFF_MV；battery_init() 之后：开机电压低于 VBAT_BOOT_MIN_MV
 bool battery_is_critical(void);
